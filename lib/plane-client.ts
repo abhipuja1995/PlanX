@@ -12,6 +12,10 @@ export class PlaneClient {
   }
 
   async request(method: string, path: string, body?: object, opts: ReqOpts = {}) {
+    // fetch's "invalid header value" error repeats the whole value, so never hand it one like that.
+    if (/[\0\r\n]/.test(this.apiKey.trim())) {
+      throw new Error("PLANE_API_KEY contains a line break or NUL. Paste the key again as a single line.");
+    }
     const res = await fetch(`${this.baseUrl}${path}`, {
       method,
       headers: { "X-API-Key": this.apiKey, "Content-Type": "application/json" },

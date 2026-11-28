@@ -1,0 +1,116 @@
+// Run: node --test tests/*/*.test.mjs   (Node 22.18+ / 23.6+ loads the .ts import directly)
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { VIEWS, issuesInView, isBug, isFeature, isOpen, splitOverdue, filterChoices } from "../../lib/dashboard-views.ts";
+
+const issue = (project_identifier, extra = {}) => ({
+  project_identifier, project_id: "id-" + project_identifier, project_name: "Name " + project_identifier,
+  state_name: "Doing", priority: "none", assignees: [], created_by: "", cycle: null, modules: [], labels: [],
+  ...extra,
+});
+const all = ["CLIENTPROJ", "QCRCAFIXES", "AGENTWORKS", "PLATFORMEN", "OTHER"].map(i => issue(i));
+const ids = list => list.map(i => i.project_identifier);
+
+test("offers the four choices with All first", () => {
+  assert.deepEqual(VIEWS.map(v => v.label), ["All", "Sales & Client Service", "Bugs", "Product & Development"]);
+  assert.equal(VIEWS[0].key, "all");
+});
+
+test("each choice keeps only its projects; unmapped projects show in All only", () => {
+  assert.deepEqual(ids(issuesInView(all, "all")), ids(all));
+  assert.deepEqual(ids(issuesInView(all, "sales")), ["CLIENTPROJ"]);
+  assert.deepEqual(ids(issuesInView(all, "bugs")), ["QCRCAFIXES"]);
+  assert.deepEqual(ids(issuesInView(all, "product")), ["AGENTWORKS", "PLATFORMEN"]);
+});
+
+test("matches identifiers ignoring case", () => {
+  assert.equal(issuesInView([issue("qcrcafixes")], "bugs").length, 1);
+});
+
+test("a choice with no loaded project is empty", () => {
+  assert.deepEqual(issuesInView([issue("PLATFORMEN")], "sales"), []);
+});
+
+test("a bug is any Bot QC item, or any item labelled Bug", () => {
+  assert.equal(isBug(issue("QCRCAFIXES")), true);
+  assert.equal(isBug(issue("qcrcafixes")), true);
+  assert.equal(isBug(issue("CLIENTPROJ", { labels: ["Bug"] })), true);
+  assert.equal(isBug(issue("PLATFORMEN")), false);
+});
+
+test("a feature is a non-bug item in Agent Workspace or Platform Engineering", () => {
+  assert.equal(isFeature(issue("AGENTWORKS")), true);
+  assert.equal(isFeature(issue("platformen")), true);
+  assert.equal(isFeature(issue("PLATFORMEN", { labels: ["Bug"] })), false);
+  assert.equal(isFeature(issue("CLIENTPROJ")), false);
+  assert.equal(isFeature(issue("QCRCAFIXES")), false);
+});
+
+const day = offset => { const d = new Date(); d.setDate(d.getDate() + offset);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+const item = (id, project, extra = {}) =>
+  issue(project, { id, state_group: "started", due_date: null, cycle_end_date: null, ...extra });
+const names = list => list.map(i => i.id);
+
+test("open means not completed, not cancelled and not in a Done state", () => {
+  assert.equal(isOpen(item("a", "PLATFORMEN")), true);
+  assert.equal(isOpen(item("b", "PLATFORMEN", { state_group: "completed" })), false);
+  assert.equal(isOpen(item("c", "PLATFORMEN", { state_group: "cancelled" })), false);
+  assert.equal(isOpen(item("d", "PLATFORMEN", { state_name: "Done" })), false);
+});
+
+test("each overdue item is in exactly one section, most overdue first", () => {
+  const split = splitOverdue([
+    item("feat-1", "PLATFORMEN", { due_date: day(-1) }),
+    item("feat-9", "AGENTWORKS", { due_date: day(-9) }),
+    item("bug-label", "PLATFORMEN", { due_date: day(-2), labels: ["Bug"] }),
+    item("bug-qc", "QCRCAFIXES", { due_date: day(-3) }),
+    item("other", "CLIENTPROJ", { due_date: day(-4) }),
+  ]);
+  assert.deepEqual(names(split.features), ["feat-9", "feat-1"]);
+  assert.deepEqual(names(split.bugs), ["bug-qc", "bug-label"]);
+  assert.deepEqual(names(split.other), ["other"]);
+});
+
+test("due today, no due date, completed and cancelled are not overdue", () => {
+  const split = splitOverdue([
+    item("today", "PLATFORMEN", { due_date: day(0) }),
+    item("none", "PLATFORMEN"),
+    item("done", "PLATFORMEN", { due_date: day(-5), state_group: "completed" }),
+    item("cancelled", "QCRCAFIXES", { due_date: day(-5), cycle_end_date: day(-5), state_group: "cancelled" }),
+  ]);
+  assert.deepEqual([split.bugs, split.features, split.other, split.backlog].map(l => l.length), [0, 0, 0, 0]);
+});
+
+test("cycle backlog is every open item from an ended cycle, oldest end first", () => {
+  const split = splitOverdue([
+    item("recent", "PLATFORMEN", { cycle_end_date: day(-1), due_date: day(5) }),
+    item("old", "CLIENTPROJ", { cycle_end_date: day(-20) }),
+    item("late-too", "QCRCAFIXES", { cycle_end_date: day(-3), due_date: day(-2) }),
+    item("ends-today", "PLATFORMEN", { cycle_end_date: day(0) }),
+    item("running", "PLATFORMEN", { cycle_end_date: day(4) }),
+    item("closed", "PLATFORMEN", { cycle_end_date: day(-9), state_group: "completed" }),
+  ]);
+  assert.deepEqual(names(split.backlog), ["old", "late-too", "recent"]);
+  assert.deepEqual(names(split.bugs), ["late-too"]); // may also be overdue
+});
+
+test("filter choices come only from the given issues, without blanks or repeats", () => {
+  const choices = filterChoices([
+    issue("PLATFORMEN", { assignees: ["Asha"], created_by: "Ravi", cycle: "C1", modules: ["M1"], priority: "low" }),
+    issue("PLATFORMEN", { assignees: ["Asha"], created_by: "", priority: "urgent", state_name: "Done" }),
+  ]);
+  assert.deepEqual(choices, {
+    projects: [{ id: "id-PLATFORMEN", name: "Name PLATFORMEN" }],
+    members: ["Asha", "Ravi"],
+    states: ["Doing", "Done"],
+    priorities: ["urgent", "low"],
+    cycles: ["C1"],
+    modules: ["M1"],
+  });
+});
+
+test("Platform Engineering replaced Builder in Product & Development", () => {
+  assert.deepEqual(issuesInView([issue("BUILDER")], "product"), []);
+  assert.equal(isFeature(issue("BUILDER")), false);
+});

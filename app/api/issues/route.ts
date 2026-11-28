@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { NextResponse } from "next/server";
 import { PlaneClient } from "@/lib/plane-client";
+import { allowedProjects } from "@/lib/project-allowlist";
 
 const WS = process.env.PLANE_WORKSPACE_SLUG!;
 const client = new PlaneClient(process.env.PLANE_API_KEY!, process.env.PLANE_BASE_URL!);
@@ -28,7 +29,7 @@ export async function GET(req: Request) {
   const noCache = { noCache: refresh };
 
   try {
-    const projects: any[] = arr(await client.listProjects(WS, noCache));
+    const projects: any[] = allowedProjects(arr(await client.listProjects(WS, noCache)), process.env.PLANE_PROJECT_IDENTIFIERS);
 
     const enriched = await Promise.all(projects.map(async (project: any) => {
       const pid = project.id;

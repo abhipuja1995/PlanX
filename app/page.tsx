@@ -6,6 +6,7 @@ import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer,
   AreaChart, Area, PieChart, Pie, Cell, RadialBarChart, RadialBar,
 } from "recharts";
+import { VIEWS, issuesInView, isBug, isDone, isOpen, overdueDays, splitOverdue, filterChoices, type ViewKey } from "@/lib/dashboard-views";
 
 interface Issue {
   id: string;
@@ -33,16 +34,6 @@ interface Issue {
   project_identifier: string;
 }
 
-interface FilterOptions {
-  projects: { id: string; name: string }[];
-  members: string[];
-  states: { id: string; name: string }[];
-  priorities: string[];
-  cycles: string[];
-  modules: string[];
-  labels: string[];
-}
-
 const PLANE_BASE = "https://nirmaan.credresolve.com";
 
 function issueUrl(issue: Issue) {
@@ -66,20 +57,6 @@ const ANOMALY_TYPES = [
 ];
 
 const INSIGHT_TAGS = ["Bug", "Lender Integration", "Vendor Integration"];
-
-function isDone(issue: Issue) {
-  return issue.state_group === "completed" || issue.state_name.toLowerCase() === "done";
-}
-
-function overdueDays(dueDate: string | null): number | null {
-  if (!dueDate) return null;
-  const due = new Date(dueDate);
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  due.setHours(0, 0, 0, 0);
-  const diff = Math.floor((today.getTime() - due.getTime()) / 86400000);
-  return diff > 0 ? diff : null;
-}
 
 function fmt(d: string | null) {
   if (!d) return "—";
@@ -209,10 +186,11 @@ function MultiSelect({ label, selected, options, onChange }: {
 }
 
 // ── Issue row (parent + children) ────────────────────────────────────────
-function IssueRow({ issue, children, showOverdue, depth = 0 }: {
+function IssueRow({ issue, children, showOverdue, showCycleEnd = false, depth = 0 }: {
   issue: Issue;
   children?: Issue[];
   showOverdue: boolean;
+  showCycleEnd?: boolean;
   depth?: number;
 }) {
   const [expanded, setExpanded] = useState(false);
@@ -301,6 +279,7 @@ function IssueRow({ issue, children, showOverdue, depth = 0 }: {
         {/* Cycle */}
         <td style={td}>
           {issue.cycle ? <Badge text={issue.cycle} color="#a78bfa" bg="rgba(167,139,250,0.12)" /> : <span style={{ color: "var(--text-secondary)" }}>—</span>}
+          {showCycleEnd && <div style={{ marginTop: 4, fontSize: "0.75rem", color: "var(--text-secondary)", whiteSpace: "nowrap" }}>Ended {fmt(issue.cycle_end_date)}</div>}
         </td>
         {/* Tags */}
         <td style={{ ...td, maxWidth: 160 }}>
@@ -321,7 +300,8 @@ function IssueRow({ issue, children, showOverdue, depth = 0 }: {
 }
 
 // ── Issue table ───────────────────────────────────────────────────────────
-function IssueTable({ issues, allIssues, showOverdue }: { issues: Issue[]; allIssues: Issue[]; showOverdue: boolean }) {
+// `flat`: every issue is its own row, in the order given (no sub-item nesting).
+function IssueTable({ issues, allIssues, showOverdue, flat = false, showCycleEnd = false }: { issues: Issue[]; allIssues: Issue[]; showOverdue: boolean; flat?: boolean; showCycleEnd?: boolean }) {
   const childMap = useMemo(() => {
     const map = new Map<string, Issue[]>();
     const issueSet = new Set(issues.map(i => i.id));
@@ -336,7 +316,7 @@ function IssueTable({ issues, allIssues, showOverdue }: { issues: Issue[]; allIs
 
   // Show only top-level issues (parent = null, or parent not in current list)
   const issueSet = useMemo(() => new Set(issues.map(i => i.id)), [issues]);
-  const topLevel = useMemo(() => issues.filter(i => !i.parent || !issueSet.has(i.parent)), [issues, issueSet]);
+  const topLevel = useMemo(() => flat ? issues : issues.filter(i => !i.parent || !issueSet.has(i.parent)), [issues, issueSet, flat]);
 
   const th: React.CSSProperties = { padding: "10px 14px", textAlign: "left", color: "var(--text-secondary)", fontWeight: 600, fontSize: "0.72rem", textTransform: "uppercase", letterSpacing: "0.05em", whiteSpace: "nowrap" };
   return (
@@ -361,10 +341,45 @@ function IssueTable({ issues, allIssues, showOverdue }: { issues: Issue[]; allIs
         </thead>
         <tbody>
           {topLevel.map(issue => (
-            <IssueRow key={issue.id} issue={issue} children={childMap.get(issue.id)} showOverdue={showOverdue} />
+            <IssueRow key={issue.id} issue={issue} children={flat ? undefined : childMap.get(issue.id)} showOverdue={showOverdue} showCycleEnd={showCycleEnd} />
           ))}
         </tbody>
       </table>
+    </div>
+  );
+}
+
+// ── Overdue tab sections ───────────────────────────────────────────────
+type CycleStatus = "loading" | "unavailable" | "ready";
+
+const OVERDUE_SECTIONS = [
+  { key: "bugs",     title: "Overdue Bugs",     empty: "No overdue bugs." },
+  { key: "features", title: "Delayed Features", empty: "No delayed features." },
+  { key: "other",    title: "Other Overdue",    empty: "No other overdue items." },
+  { key: "backlog",  title: "Cycle Backlog",    empty: "No unclosed items from ended cycles." },
+] as const;
+
+function OverdueSections({ split, cycleStatus }: { split: ReturnType<typeof splitOverdue<Issue>>; cycleStatus: CycleStatus }) {
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: "1.25rem" }}>
+      {OVERDUE_SECTIONS.map(s => {
+        // Backlog is unknown until cycle data arrives: show that, never a 0.
+        const waiting = s.key === "backlog" && cycleStatus !== "ready";
+        const list = split[s.key];
+        return (
+          <section key={s.key} aria-labelledby={`overdue-${s.key}`} style={{ background: "var(--bg-card)", border: "1px solid var(--border-glass)", borderRadius: 12, overflow: "hidden" }}>
+            <h2 id={`overdue-${s.key}`} style={{ margin: 0, padding: "0.9rem 14px", fontSize: "1rem", fontWeight: 700, display: "flex", alignItems: "center", gap: 8, borderBottom: "1px solid var(--border-glass)" }}>
+              {s.title}
+              {!waiting && <span style={{ background: "rgba(255,255,255,0.08)", color: "var(--text-secondary)", borderRadius: 9999, padding: "1px 9px", fontSize: "0.78rem" }}>{list.length}</span>}
+            </h2>
+            {waiting || list.length === 0
+              ? <p role={waiting ? "status" : undefined} style={{ margin: 0, padding: "1.25rem 14px", color: "var(--text-secondary)", fontSize: "0.85rem" }}>
+                  {!waiting ? s.empty : cycleStatus === "loading" ? "Loading cycle data…" : "Cycle data is unavailable. Press Refresh to try again."}
+                </p>
+              : <IssueTable issues={list} allIssues={list} showOverdue flat showCycleEnd={s.key === "backlog"} />}
+          </section>
+        );
+      })}
     </div>
   );
 }
@@ -565,8 +580,11 @@ function MetricTile({ label, value, sub, color }: { label: string; value: string
 const CHART_COLORS = ["#3b82f6","#8b5cf6","#10b981","#f59e0b","#ef4444","#ec4899","#06b6d4","#84cc16"];
 
 // ── InsightsTab ────────────────────────────────────────────────────────────
-function InsightsTab({ issues }: { issues: Issue[] }) {
-  const [subTab, setSubTab] = useState<"summary" | "charts" | "daily" | "weekly">("summary");
+type InsightsSubTab = "summary" | "charts" | "daily" | "weekly";
+
+function InsightsTab({ issues, subTab, setSubTab }: {
+  issues: Issue[]; subTab: InsightsSubTab; setSubTab: (t: InsightsSubTab) => void;
+}) {
   const [drilldown, setDrilldown] = useState<{ title: string; issues: Issue[] } | null>(null);
   const [stateTime, setStateTime] = useState<"all" | "week" | "month">("all");
   const [assigneeSearch, setAssigneeSearch] = useState("");
@@ -603,7 +621,7 @@ function InsightsTab({ issues }: { issues: Issue[] }) {
     return times.length ? times.reduce((s,v) => s+v, 0) / times.length : 0;
   }, [issues]);
 
-  const bugIssues   = useMemo(() => issues.filter(i => i.labels.includes("Bug")), [issues]);
+  const bugIssues   = useMemo(() => issues.filter(isBug), [issues]);
   const bugsThisWeek = bugIssues.filter(i => i.created_at && new Date(i.created_at) >= weekAgo).length;
   const bugsResolved = bugIssues.filter(i => isDone(i) && i.completed_at && new Date(i.completed_at) >= weekAgo).length;
 
@@ -732,7 +750,7 @@ function InsightsTab({ issues }: { issues: Issue[] }) {
 
   const byTagEnhanced = useMemo(() =>
     INSIGHT_TAGS.map(tag => {
-      const tagIssues = issues.filter(i => i.labels.includes(tag));
+      const tagIssues = issues.filter(i => tag === "Bug" ? isBug(i) : i.labels.includes(tag));
       const byState: Record<string,{ count: number; color: string; issues: Issue[] }> = {};
       for (const i of tagIssues) { byState[i.state_name] ??= { count: 0, color: i.state_color, issues: [] }; byState[i.state_name].count++; byState[i.state_name].issues.push(i); }
       return { tag, tagIssues, weekIssues: tagIssues.filter(isThisWeek), monthIssues: tagIssues.filter(isThisMonth), byState };
@@ -1326,7 +1344,7 @@ function InsightsTab({ issues }: { issues: Issue[] }) {
               <div style={{ display: "flex", gap: 20, flexWrap: "wrap", marginBottom: 8 }}>
                 <MetricTile label="Bugs This Week" value={bugsThisWeek} sub="newly reported" color="#ef4444" />
                 <MetricTile label="Bugs Resolved" value={bugsResolved} sub="this week" color="#22c55e" />
-                <MetricTile label="Total Open Bugs" value={bugIssues.filter(i => !isDone(i)).length} sub="all time" color="#f97316" />
+                <MetricTile label="Total Open Bugs" value={bugIssues.filter(isOpen).length} sub="all time" color="#f97316" />
               </div>
               {aiLoading
                 ? <div style={{ height: 13, background: "rgba(255,255,255,0.06)", borderRadius: 7, width: "60%", animation: "pulse 1.5s ease-in-out infinite" }} />
@@ -1477,9 +1495,11 @@ function AnomalyTab({ issues }: { issues: Issue[] }) {
 export default function PlaneDashboard() {
   const { data: session } = useSession();
   const [issues, setIssues] = useState<Issue[]>([]);
-  const [filterOptions, setFilterOptions] = useState<FilterOptions | null>(null);
+  const [view, setView] = useState<ViewKey>("all");
+  const [insightsSubTab, setInsightsSubTab] = useState<InsightsSubTab>("summary");
   const [loading, setLoading] = useState(true);
   const [enriching, setEnriching] = useState(false);
+  const [cycleFailed, setCycleFailed] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<"overall" | "overdue" | "anomaly" | "insights">("overall");
@@ -1495,42 +1515,44 @@ export default function PlaneDashboard() {
   const [fDateFrom,    setFDateFrom]    = useState<string>("");
   const [fDateTo,      setFDateTo]      = useState<string>("");
 
+  // Loads can overlap (Refresh or the timer while cycle data is pending): only the latest may apply.
+  const latestLoad = useRef(0);
+
   const loadData = (isRefresh = false) => {
+    const load = ++latestLoad.current;
+    const stale = () => load !== latestLoad.current;
     if (isRefresh) setRefreshing(true);
     else setLoading(true);
     setError(null);
     return fetch(isRefresh ? "/api/issues?refresh=1" : "/api/issues")
       .then(r => r.json())
       .then(data => {
+        if (stale()) return;
         if (data.error) throw new Error(data.error);
         setIssues(data.issues);
-        setFilterOptions(data.filters);
         setLoading(false);
         setRefreshing(false);
         setLastUpdated(new Date());
 
         setEnriching(true);
+        setCycleFailed(false);
         return fetch(isRefresh ? "/api/issues?enrich=1&refresh=1" : "/api/issues?enrich=1")
           .then(r => r.json())
           .then(enriched => {
-            if (enriched.error) return;
+            if (stale()) return;
+            if (enriched.error) { setCycleFailed(true); return; }
             const enrichMap = new Map(enriched.issues.map((i: Issue) => [i.id, i]));
             setIssues(prev => prev.map(issue => {
               const e = enrichMap.get(issue.id) as Issue | undefined;
               if (!e) return issue;
               return { ...issue, cycle: e.cycle, modules: e.modules, cycle_end_date: e.cycle_end_date, completed_at: e.completed_at, updated_at: e.updated_at };
             }));
-            setFilterOptions(prev => prev ? {
-              ...prev,
-              cycles: enriched.filters.cycles,
-              modules: enriched.filters.modules,
-            } : prev);
             setLastUpdated(new Date());
           })
-          .catch(() => {})
-          .finally(() => setEnriching(false));
+          .catch(() => { if (!stale()) setCycleFailed(true); })
+          .finally(() => { if (!stale()) setEnriching(false); });
       })
-      .catch(e => { setError(e.message); setLoading(false); setRefreshing(false); });
+      .catch(e => { if (!stale()) { setError(e.message); setLoading(false); setRefreshing(false); setEnriching(false); } });
   };
 
   useEffect(() => {
@@ -1543,8 +1565,13 @@ export default function PlaneDashboard() {
   const hasFilters = fProjects.length || fCreatedBys.length || fAssignees.length || fModules.length || fCycles.length || fPriorities.length || fStates.length || fDateFrom || fDateTo;
   const clearFilters = () => { setFProjects([]); setFCreatedBys([]); setFAssignees([]); setFModules([]); setFCycles([]); setFPriorities([]); setFStates([]); setFDateFrom(""); setFDateTo(""); };
 
+  const selectView = (next: ViewKey) => { setView(next); clearFilters(); };
+  // Everything below reads `scoped`, never `issues`: that is what keeps a view limited to its projects.
+  const scoped = useMemo(() => issuesInView(issues, view), [issues, view]);
+  const choices = useMemo(() => filterChoices(scoped), [scoped]);
+
   const filtered = useMemo(() => {
-    let list = issues;
+    let list = scoped;
     if (fProjects.length)   list = list.filter(i => fProjects.includes(i.project_id));
     if (fCreatedBys.length) list = list.filter(i => fCreatedBys.includes(i.created_by));
     if (fAssignees.length)  list = list.filter(i => i.assignees.some(a => fAssignees.includes(a)));
@@ -1554,18 +1581,17 @@ export default function PlaneDashboard() {
     if (fStates.length)     list = list.filter(i => fStates.includes(i.state_name));
     if (fDateFrom)          list = list.filter(i => !!i.created_at && i.created_at.slice(0, 10) >= fDateFrom);
     if (fDateTo)            list = list.filter(i => !!i.created_at && i.created_at.slice(0, 10) <= fDateTo);
-    if (activeTab === "overdue") {
-      list = list.filter(i => !isDone(i) && overdueDays(i.due_date) !== null);
-      list = [...list].sort((a, b) => (overdueDays(b.due_date) ?? 0) - (overdueDays(a.due_date) ?? 0));
-    }
     return list;
-  }, [issues, fProjects, fCreatedBys, fAssignees, fModules, fCycles, fPriorities, fStates, fDateFrom, fDateTo, activeTab]);
+  }, [scoped, fProjects, fCreatedBys, fAssignees, fModules, fCycles, fPriorities, fStates, fDateFrom, fDateTo]);
 
-  const overdueCount = useMemo(() => issues.filter(i => !isDone(i) && overdueDays(i.due_date) !== null).length, [issues]);
-  const anomalyCount = useMemo(() => issues.filter(i => !isDone(i) && ANOMALY_TYPES.some(a => a.check(i))).length, [issues]);
+  const overdue = useMemo(() => splitOverdue(filtered), [filtered]);
+  // The tab count is what the three overdue sections show, so dashboard filters apply to it too.
+  const overdueCount = overdue.bugs.length + overdue.features.length + overdue.other.length;
+  const cycleStatus: CycleStatus = enriching ? "loading" : cycleFailed ? "unavailable" : "ready";
+  const anomalyCount = useMemo(() => scoped.filter(i => !isDone(i) && ANOMALY_TYPES.some(a => a.check(i))).length, [scoped]);
 
   const tabs = [
-    { key: "overall"  as const, label: "Overall",  count: issues.length },
+    { key: "overall"  as const, label: "Overall",  count: scoped.length },
     { key: "overdue"  as const, label: "Overdue",  count: overdueCount },
     { key: "anomaly"  as const, label: "Anomaly",  count: anomalyCount },
     { key: "insights" as const, label: "Insights", count: null },
@@ -1593,8 +1619,15 @@ export default function PlaneDashboard() {
           )}
         </div>
         <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
+          <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: "0.7rem", color: "var(--text-secondary)", textTransform: "uppercase", letterSpacing: "0.05em", fontWeight: 600 }}>
+            Workspace
+            <select className="view-select" value={view} onChange={e => selectView(e.target.value as ViewKey)}
+              style={{ background: "rgba(15,23,42,0.8)", border: "1px solid var(--border-glass)", color: "var(--text-primary)", padding: "6px 10px", borderRadius: 8, fontSize: "0.82rem", fontFamily: "inherit", cursor: "pointer", colorScheme: "dark", maxWidth: "100%" }}>
+              {VIEWS.map(v => <option key={v.key} value={v.key}>{v.label}</option>)}
+            </select>
+          </label>
           <p style={{ color: "var(--text-secondary)", fontSize: "0.88rem", margin: 0 }}>
-            Workspace: cr-product &middot; {loading ? "Loading..." : `${issues.length} total issues`}
+            Plane: cr-product &middot; {loading ? "Loading..." : `${scoped.length} total issues`}
             {enriching && <span style={{ marginLeft: 10, fontSize: "0.78rem", color: "#a78bfa" }}>↻ Loading cycle &amp; module data…</span>}
           </p>
           {lastUpdated && (
@@ -1617,7 +1650,7 @@ export default function PlaneDashboard() {
       {/* Tabs */}
       <div style={{ display: "flex", gap: 4, borderBottom: "1px solid var(--border-glass)", marginBottom: "1.5rem" }}>
         {tabs.map(tab => (
-          <button key={tab.key} onClick={() => setActiveTab(tab.key)} style={{ padding: "8px 20px", background: "none", border: "none", borderBottom: activeTab === tab.key ? "2px solid #3b82f6" : "2px solid transparent", color: activeTab === tab.key ? "#3b82f6" : "var(--text-secondary)", fontWeight: activeTab === tab.key ? 700 : 400, fontSize: "0.9rem", cursor: "pointer", marginBottom: -1, display: "flex", alignItems: "center", gap: 6 }}>
+          <button key={tab.key} onClick={() => { if (tab.key !== activeTab) setInsightsSubTab("summary"); setActiveTab(tab.key); }} style={{ padding: "8px 20px", background: "none", border: "none", borderBottom: activeTab === tab.key ? "2px solid #3b82f6" : "2px solid transparent", color: activeTab === tab.key ? "#3b82f6" : "var(--text-secondary)", fontWeight: activeTab === tab.key ? 700 : 400, fontSize: "0.9rem", cursor: "pointer", marginBottom: -1, display: "flex", alignItems: "center", gap: 6 }}>
             {tab.label}
             {tab.count !== null && tab.count > 0 && <span style={{ background: activeTab === tab.key ? "rgba(59,130,246,0.2)" : "rgba(255,255,255,0.08)", color: activeTab === tab.key ? "#60a5fa" : "var(--text-secondary)", borderRadius: 9999, padding: "1px 8px", fontSize: "0.72rem", fontWeight: 700 }}>{tab.count}</span>}
           </button>
@@ -1625,15 +1658,15 @@ export default function PlaneDashboard() {
       </div>
 
       {/* Filters */}
-      {showFilters && filterOptions && (
+      {showFilters && lastUpdated && (
         <div style={{ background: "var(--bg-card)", border: "1px solid var(--border-glass)", borderRadius: 12, padding: "1.25rem 1.5rem", marginBottom: "1.5rem", display: "flex", flexWrap: "wrap", gap: "1.25rem", alignItems: "flex-end" }}>
-          <MultiSelect label="Project"    selected={fProjects}   options={filterOptions.projects.map(p   => ({ value: p.id,   label: p.name }))} onChange={setFProjects} />
-          <MultiSelect label="Created by" selected={fCreatedBys} options={filterOptions.members.map(m    => ({ value: m,      label: m }))}       onChange={setFCreatedBys} />
-          <MultiSelect label="Assignee"   selected={fAssignees}  options={filterOptions.members.map(m    => ({ value: m,      label: m }))}       onChange={setFAssignees} />
-          <MultiSelect label="Module"     selected={fModules}    options={filterOptions.modules.map(m    => ({ value: m,      label: m }))}       onChange={setFModules} />
-          <MultiSelect label="Cycle"      selected={fCycles}     options={filterOptions.cycles.map(c     => ({ value: c,      label: c }))}       onChange={setFCycles} />
-          <MultiSelect label="Priority"   selected={fPriorities} options={filterOptions.priorities.map(p => ({ value: p,     label: PRIORITY_META[p]?.label ?? p }))} onChange={setFPriorities} />
-          <MultiSelect label="State"      selected={fStates}     options={Array.from(new Map(filterOptions.states.map(s => [s.name, s])).values()).map(s => ({ value: s.name, label: s.name }))} onChange={setFStates} />
+          <MultiSelect label="Project"    selected={fProjects}   options={choices.projects.map(p   => ({ value: p.id, label: p.name }))} onChange={setFProjects} />
+          <MultiSelect label="Created by" selected={fCreatedBys} options={choices.members.map(m    => ({ value: m,    label: m }))}      onChange={setFCreatedBys} />
+          <MultiSelect label="Assignee"   selected={fAssignees}  options={choices.members.map(m    => ({ value: m,    label: m }))}      onChange={setFAssignees} />
+          <MultiSelect label="Module"     selected={fModules}    options={choices.modules.map(m    => ({ value: m,    label: m }))}      onChange={setFModules} />
+          <MultiSelect label="Cycle"      selected={fCycles}     options={choices.cycles.map(c     => ({ value: c,    label: c }))}      onChange={setFCycles} />
+          <MultiSelect label="Priority"   selected={fPriorities} options={choices.priorities.map(p => ({ value: p,    label: PRIORITY_META[p]?.label ?? p }))} onChange={setFPriorities} />
+          <MultiSelect label="State"      selected={fStates}     options={choices.states.map(s     => ({ value: s,    label: s }))}      onChange={setFStates} />
           {/* Date range filter */}
           <div style={{ display: "flex", flexDirection: "column", gap: 4, minWidth: 130 }}>
             <label style={{ fontSize: "0.7rem", color: "var(--text-secondary)", textTransform: "uppercase", letterSpacing: "0.05em", fontWeight: 600 }}>Created From</label>
@@ -1656,19 +1689,22 @@ export default function PlaneDashboard() {
       {error && <div style={{ background: "rgba(239,68,68,0.1)", border: "1px solid rgba(239,68,68,0.3)", borderRadius: 10, padding: "1rem 1.5rem", color: "#ef4444", marginBottom: "1rem" }}>Error: {error}</div>}
       {loading && <div style={{ background: "var(--bg-card)", border: "1px solid var(--border-glass)", borderRadius: 12, padding: "3rem", textAlign: "center", color: "var(--text-secondary)" }}>Loading issues from Plane…</div>}
 
-      {!loading && !error && activeTab === "insights" && <InsightsTab issues={issues} />}
-      {!loading && !error && activeTab === "anomaly"  && <AnomalyTab issues={issues} />}
+      {/* keyed by view: AI text from one view can never show under another, even if it arrives late */}
+      {!loading && !error && activeTab === "insights" && <InsightsTab key={view} issues={scoped} subTab={insightsSubTab} setSubTab={setInsightsSubTab} />}
+      {!loading && !error && activeTab === "anomaly"  && <AnomalyTab key={view} issues={scoped} />}
 
 
-      {!loading && !error && activeTab !== "anomaly" && activeTab !== "insights" && (
+      {!loading && !error && activeTab === "overdue" && <OverdueSections split={overdue} cycleStatus={cycleStatus} />}
+
+      {!loading && !error && activeTab === "overall" && (
         <div style={{ background: "var(--bg-card)", border: "1px solid var(--border-glass)", borderRadius: 12, overflow: "hidden" }}>
           {filtered.length === 0
             ? <div style={{ padding: "3rem", textAlign: "center", color: "var(--text-secondary)" }}>No issues match the current filters.</div>
-            : <IssueTable issues={filtered} allIssues={issues} showOverdue={activeTab === "overdue"} />
+            : <IssueTable issues={filtered} allIssues={scoped} showOverdue={false} />
           }
           {filtered.length > 0 && (
             <div style={{ borderTop: "1px solid var(--border-glass)", padding: "10px 14px", color: "var(--text-secondary)", fontSize: "0.78rem" }}>
-              Showing {filtered.length} of {issues.length} issues
+              Showing {filtered.length} of {scoped.length} issues
             </div>
           )}
         </div>

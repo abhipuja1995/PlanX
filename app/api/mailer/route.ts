@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { NextResponse } from "next/server";
 import { PlaneClient } from "@/lib/plane-client";
+import { allowedProjects } from "@/lib/project-allowlist";
 
 const WS  = process.env.PLANE_WORKSPACE_SLUG!;
 const client = new PlaneClient(process.env.PLANE_API_KEY!, process.env.PLANE_BASE_URL!);
@@ -154,7 +155,7 @@ export async function GET(req: Request) {
     }
 
     // ── 2. Fetch all issues from all projects ─────────────────────────────
-    const projects = arr(await client.listProjects(WS));
+    const projects = allowedProjects(arr(await client.listProjects(WS)), process.env.PLANE_PROJECT_IDENTIFIERS);
 
     const overdueByAssignee: Record<string, { email: string; name: string; issues: any[] }> = {};
     const anomalyByCreator:  Record<string, { email: string; name: string; issues: any[] }> = {};

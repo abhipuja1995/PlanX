@@ -1,4 +1,5 @@
 // Plane API client — mirrors plane-mcp-server/src/plane-client.js
+import { createHash } from "node:crypto";
 type ReqOpts = { noCache?: boolean };
 
 export class PlaneClient {
@@ -17,9 +18,34 @@ export class PlaneClient {
       body: body ? JSON.stringify(body) : undefined,
       ...(opts.noCache ? { cache: "no-store" } : { next: { revalidate: 300 } }),
     } as RequestInit);
-    if (!res.ok) throw new Error(`Plane API ${method} ${path} → ${res.status}`);
+    if (!res.ok) {
+      await this.logRefusal(res);
+      throw new Error(`Plane API ${method} ${path} → ${res.status}`);
+    }
     if (res.status === 204) return null;
     return res.json();
+  }
+
+  // Temporary diagnostic (specs/bugs/plane-403-on-render): who refused the request, and whether the
+  // configured key is the expected one. The key itself must never reach the log.
+  private async logRefusal(res: Response) {
+    let reply = "(unreadable)";
+    try { reply = await res.text(); } catch { /* keep the placeholder */ }
+    // Redact before cutting to 200 characters, so a key cannot be left half-visible at the cut.
+    for (const secret of [this.apiKey, this.apiKey.trim()]) if (secret) reply = reply.split(secret).join("<key>");
+    reply = reply.replace(/plane_api_[0-9a-f]+/gi, "<key>").replace(/\s+/g, " ").slice(0, 200);
+
+    const header = (name: string) => res.headers.get(name);
+    console.error("Plane refused a request: " + JSON.stringify({
+      status: res.status,
+      contentType: header("content-type"), server: header("server"), via: header("via"), cfRay: header("cf-ray"),
+      reply,
+      key: {
+        length: this.apiKey.length,
+        normalShape: /^plane_api_[0-9a-f]{32}$/.test(this.apiKey),
+        sha256_8: createHash("sha256").update(this.apiKey).digest("hex").slice(0, 8), // to compare, not to recover
+      },
+    }));
   }
 
   get(path: string, opts?: ReqOpts)               { return this.request("GET", path, undefined, opts); }

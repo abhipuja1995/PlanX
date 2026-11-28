@@ -1,5 +1,6 @@
 import { withAuth } from "next-auth/middleware";
 import { NextResponse } from "next/server";
+import { isSessionFresh } from "@/lib/session-age";
 
 export default withAuth(
   function middleware() {
@@ -7,7 +8,7 @@ export default withAuth(
   },
   {
     callbacks: {
-      authorized: ({ token }) => !!token,
+      authorized: ({ token }) => !!token && isSessionFresh(token.signedInAt),
     },
     pages: {
       signIn: "/login",

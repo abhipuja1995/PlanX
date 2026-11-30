@@ -6,7 +6,7 @@ const MAX_FAILURES = 5;
 const WINDOW_MS = 15 * 60_000;
 
 const digest = (value: string) => createHash("sha256").update(value).digest();
-const same = (a: string, b: string) => timingSafeEqual(digest(a), digest(b)); // constant time, any length
+export const same = (a: string, b: string) => timingSafeEqual(digest(a), digest(b)); // constant time, any length
 
 type Headers = Record<string, string | string[] | undefined>;
 

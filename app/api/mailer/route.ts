@@ -2,6 +2,12 @@
 import { NextResponse } from "next/server";
 import { PlaneClient } from "@/lib/plane-client";
 import { allowedProjects } from "@/lib/project-allowlist";
+import { same } from "@/lib/admin-login";
+
+const MIN_SECRET_LENGTH = 32;
+// For every value from Plane or from settings that goes into email HTML.
+const esc = (value: unknown) =>
+  String(value ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 
 const WS  = process.env.PLANE_WORKSPACE_SLUG!;
 const client = new PlaneClient(process.env.PLANE_API_KEY!, process.env.PLANE_BASE_URL!);
@@ -10,7 +16,7 @@ function arr(data: any): any[] { return data?.results ?? (Array.isArray(data) ? 
 
 const PLANE_BASE = process.env.PLANE_BASE_URL ?? "https://nirmaan.credresolve.com";
 function issueUrl(pid: string, id: string) {
-  return `${PLANE_BASE}/${WS}/projects/${pid}/issues/${id}/`;
+  return esc(`${PLANE_BASE}/${WS}/projects/${pid}/issues/${id}/`);
 }
 
 function fmt(d: string | null) {
@@ -58,7 +64,7 @@ function buildHtml(opts: {
 
   <!-- Body -->
   <tr><td style="background:#ffffff;padding:28px 32px">
-    <p style="margin:0 0 8px;font-size:15px;color:#0f172a">Hi <strong>${opts.recipientName}</strong>,</p>
+    <p style="margin:0 0 8px;font-size:15px;color:#0f172a">Hi <strong>${esc(opts.recipientName)}</strong>,</p>
     <p style="margin:0 0 20px;font-size:14px;color:#475569;line-height:1.6">${opts.introText}</p>
 
     <!-- Quick issue list -->
@@ -79,7 +85,7 @@ function buildHtml(opts: {
   <tr><td style="background:#f8fafc;border-radius:0 0 12px 12px;padding:16px 32px;border-top:1px solid #e2e8f0">
     <p style="margin:0;font-size:12px;color:#94a3b8">
       This is an automated daily digest from <strong>Nirmaan</strong>. Please take action on these issues.<br>
-      <a href="${PLANE_BASE}/${WS}" style="color:#3b82f6;text-decoration:none">Open Workspace →</a>
+      <a href="${esc(`${PLANE_BASE}/${WS}`)}" style="color:#3b82f6;text-decoration:none">Open Workspace →</a>
     </p>
   </td></tr>
 
@@ -91,9 +97,9 @@ function buildHtml(opts: {
 function issueBulletList(issues: any[], getDetail: (i: any) => string): string {
   return issues.map(i =>
     `<li style="margin:6px 0;font-size:13px;color:#1e293b;line-height:1.5">
-      <a href="${issueUrl(i.project_id, i.id)}" style="color:#3b82f6;font-weight:700;text-decoration:none;font-family:monospace;font-size:12px">${i.project_identifier}-${i.sequence_id}</a>
-      &nbsp;<a href="${issueUrl(i.project_id, i.id)}" style="color:#0f172a;font-weight:600;text-decoration:none">${i.name}</a>
-      <span style="color:#64748b;font-size:12px"> — ${getDetail(i)}</span>
+      <a href="${issueUrl(i.project_id, i.id)}" style="color:#3b82f6;font-weight:700;text-decoration:none;font-family:monospace;font-size:12px">${esc(i.project_identifier)}-${esc(i.sequence_id)}</a>
+      &nbsp;<a href="${issueUrl(i.project_id, i.id)}" style="color:#0f172a;font-weight:600;text-decoration:none">${esc(i.name)}</a>
+      <span style="color:#64748b;font-size:12px"> — ${esc(getDetail(i))}</span>
     </li>`
   ).join("");
 }
@@ -103,13 +109,13 @@ function overdueRow(i: any, days: number): string {
   const tdStyle = "padding:10px 14px;vertical-align:middle;border-bottom:1px solid #f1f5f9";
   return `<tr>
     <td style="${tdStyle}">
-      <a href="${issueUrl(i.project_id, i.id)}" style="color:#3b82f6;font-weight:700;font-size:11px;text-decoration:none;font-family:monospace">${i.project_identifier}-${i.sequence_id}</a>
-      <div style="margin-top:2px"><a href="${issueUrl(i.project_id, i.id)}" style="color:#0f172a;font-size:13px;font-weight:600;text-decoration:none">${i.name}</a></div>
+      <a href="${issueUrl(i.project_id, i.id)}" style="color:#3b82f6;font-weight:700;font-size:11px;text-decoration:none;font-family:monospace">${esc(i.project_identifier)}-${esc(i.sequence_id)}</a>
+      <div style="margin-top:2px"><a href="${issueUrl(i.project_id, i.id)}" style="color:#0f172a;font-size:13px;font-weight:600;text-decoration:none">${esc(i.name)}</a></div>
     </td>
-    <td style="${tdStyle};color:#475569;white-space:nowrap">${i.state_name}</td>
-    <td style="${tdStyle};white-space:nowrap"><span style="color:${PRIORITY_COLOR[p]};font-weight:700;text-transform:capitalize">${p}</span></td>
+    <td style="${tdStyle};color:#475569;white-space:nowrap">${esc(i.state_name)}</td>
+    <td style="${tdStyle};white-space:nowrap"><span style="color:${PRIORITY_COLOR[p]};font-weight:700;text-transform:capitalize">${esc(p)}</span></td>
     <td style="${tdStyle};white-space:nowrap"><span style="color:#ef4444;font-weight:700">${fmt(i.target_date)}</span><br><span style="font-size:11px;color:#ef4444">${days}d overdue</span></td>
-    <td style="${tdStyle};color:#64748b;white-space:nowrap">${i.project_name}</td>
+    <td style="${tdStyle};color:#64748b;white-space:nowrap">${esc(i.project_name)}</td>
   </tr>`;
 }
 
@@ -120,25 +126,26 @@ function anomalyRow(i: any): string {
   ).join(" ");
   return `<tr>
     <td style="${tdStyle}">
-      <a href="${issueUrl(i.project_id, i.id)}" style="color:#3b82f6;font-weight:700;font-size:11px;text-decoration:none;font-family:monospace">${i.project_identifier}-${i.sequence_id}</a>
-      <div style="margin-top:2px"><a href="${issueUrl(i.project_id, i.id)}" style="color:#0f172a;font-size:13px;font-weight:600;text-decoration:none">${i.name}</a></div>
+      <a href="${issueUrl(i.project_id, i.id)}" style="color:#3b82f6;font-weight:700;font-size:11px;text-decoration:none;font-family:monospace">${esc(i.project_identifier)}-${esc(i.sequence_id)}</a>
+      <div style="margin-top:2px"><a href="${issueUrl(i.project_id, i.id)}" style="color:#0f172a;font-size:13px;font-weight:600;text-decoration:none">${esc(i.name)}</a></div>
     </td>
-    <td style="${tdStyle};color:#475569;white-space:nowrap">${i.state_name}</td>
+    <td style="${tdStyle};color:#475569;white-space:nowrap">${esc(i.state_name)}</td>
     <td style="${tdStyle}">${anomalyBadges}</td>
     <td style="${tdStyle};color:#64748b;white-space:nowrap">${fmt(i.target_date)}</td>
-    <td style="${tdStyle};color:#64748b;white-space:nowrap">${i.project_name}</td>
+    <td style="${tdStyle};color:#64748b;white-space:nowrap">${esc(i.project_name)}</td>
   </tr>`;
 }
 
 export async function GET(req: Request) {
   const { searchParams } = new URL(req.url);
-  const secret = process.env.MAILER_SECRET;
-  if (secret && searchParams.get("secret") !== secret) {
+  // This route is outside the sign-in middleware, so this is its only guard. No usable secret: nobody gets in.
+  // Header only: a secret in the address ends up in logs.
+  const secret = process.env.MAILER_SECRET ?? "";
+  if (secret.length < MIN_SECRET_LENGTH || !same(req.headers.get("authorization") ?? "", `Bearer ${secret}`)) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
   const dryRun  = searchParams.get("dry") === "1";
-  const testTo  = searchParams.get("test_to") ?? null; // redirect ALL emails here when set
 
   try {
     // ── 1. Resolve workspace member emails ────────────────────────────────
@@ -215,7 +222,7 @@ export async function GET(req: Request) {
 
     // ── 3. Send emails ─────────────────────────────────────────────────────
     const dateStr = new Date().toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
-    const sent: string[] = [];
+    let queued = 0;
     const preview: any[] = [];
 
     if (!dryRun) {
@@ -236,10 +243,8 @@ export async function GET(req: Request) {
             htmlContent: html,
           }),
         });
-        if (!res.ok) {
-          const text = await res.text();
-          throw new Error(`Brevo ${res.status}: ${text}`);
-        }
+        // Status only: Brevo's error text can repeat the address.
+        if (!res.ok) throw new Error(`Brevo ${res.status}`);
       };
 
       // Build all mail jobs upfront
@@ -252,18 +257,17 @@ export async function GET(req: Request) {
         const bulletList = issueBulletList(sorted, i => `${i.state_name} · ${i._days}d overdue · ${i.project_name}`);
         const urgentCount = issues.filter(i => (i.priority === "urgent" || i.priority === "high")).length;
         const urgentNote = urgentCount > 0 ? `, including ${urgentCount} high-priority` : "";
-        const recipient = testTo ?? email;
         jobs.push({
-          to: recipient,
+          to: email,
           subject: `🚨 Action Required: ${issues.length} Overdue Issue${issues.length !== 1 ? "s" : ""} Assigned to You${urgentCount > 0 ? ` (${urgentCount} High Priority)` : ""} — ${dateStr}`,
           html: buildHtml({
-            recipientName: testTo ? `${name} (test mode)` : name,
+            recipientName: name,
             introText: `You have <strong style="color:#ef4444">${issues.length} overdue issue${issues.length !== 1 ? "s" : ""}</strong> assigned to you${urgentNote}. These are past their due date and require immediate attention. Please update their status or reach out to your PM today.`,
             bulletList,
             columns: ["Issue", "State", "Priority", "Due Date", "Project"],
             rows,
           }),
-          label: `overdue → ${recipient}${testTo ? ` [actual: ${email}]` : ""} (${issues.length} issues)`,
+          label: `overdue digest (${issues.length} issues)`, // goes to the log: no name or address
         });
       }
 
@@ -276,18 +280,17 @@ export async function GET(req: Request) {
         if (missingDue) parts.push(`${missingDue} without a due date`);
         if (unassigned) parts.push(`${unassigned} unassigned`);
         const detail = parts.length ? ` (${parts.join(", ")})` : "";
-        const recipient = testTo ?? email;
         jobs.push({
-          to: recipient,
+          to: email,
           subject: `⚠️ Escalation: ${issues.length} Issue${issues.length !== 1 ? "s" : ""} You Created Have Incomplete Data${detail ? " — Fix Needed" : ""} — ${dateStr}`,
           html: buildHtml({
-            recipientName: testTo ? `${name} (test mode)` : name,
+            recipientName: name,
             introText: `<strong style="color:#f97316">${issues.length} issue${issues.length !== 1 ? "s" : ""} you created${detail}</strong> are missing required fields. Incomplete issues cannot be tracked, reported, or acted upon. Please update them immediately so the team can plan and deliver effectively.`,
             bulletList,
             columns: ["Issue", "State", "Missing Fields", "Due Date", "Project"],
             rows,
           }),
-          label: `anomaly → ${recipient}${testTo ? ` [actual: ${email}]` : ""} (${issues.length} issues)`,
+          label: `anomaly digest (${issues.length} issues)`,
         });
       }
 
@@ -305,14 +308,14 @@ export async function GET(req: Request) {
         console.log(`[mailer] all ${jobs.length} jobs complete`);
       });
 
-      sent.push(...jobs.map(j => j.label)); // return labels immediately
+      queued = jobs.length;
     } else {
-      // Dry run — return what would be sent
-      for (const [id, { email, name, issues }] of Object.entries(overdueByAssignee)) {
-        preview.push({ type: "overdue", to: email, name, issueCount: issues.length, issues: issues.map(i => `${i.project_identifier}-${i.sequence_id} (${i._days}d)`) });
+      // Dry run — what would be sent, without names or addresses
+      for (const { issues } of Object.values(overdueByAssignee)) {
+        preview.push({ type: "overdue", issueCount: issues.length, issues: issues.map(i => `${i.project_identifier}-${i.sequence_id} (${i._days}d)`) });
       }
-      for (const [id, { email, name, issues }] of Object.entries(anomalyByCreator)) {
-        preview.push({ type: "anomaly", to: email, name, issueCount: issues.length, issues: issues.map(i => `${i.project_identifier}-${i.sequence_id}: ${i.anomalies.join(", ")}`) });
+      for (const { issues } of Object.values(anomalyByCreator)) {
+        preview.push({ type: "anomaly", issueCount: issues.length, issues: issues.map(i => `${i.project_identifier}-${i.sequence_id}: ${i.anomalies.join(", ")}`) });
       }
     }
 
@@ -323,11 +326,11 @@ export async function GET(req: Request) {
       memberCount: Object.keys(memberMap).length,
       overdueEmailsQueued: Object.keys(overdueByAssignee).length,
       anomalyEmailsQueued: Object.keys(anomalyByCreator).length,
-      sent,
+      queued,
       preview,
     });
   } catch (err: any) {
     console.error("Mailer error:", err);
-    return NextResponse.json({ error: err.message }, { status: 500 });
+    return NextResponse.json({ error: "Mailer failed. See the server log." }, { status: 500 });
   }
 }

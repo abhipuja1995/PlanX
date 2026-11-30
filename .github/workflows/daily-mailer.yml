@@ -1,5 +1,7 @@
 name: Nirmaan Daily Digest Mailer
 
+# Needs two repository settings: the secret MAILER_SECRET (32+ characters, same as on the server)
+# and the variable MAILER_URL (the site address, such as https://example.onrender.com).
 on:
   schedule:
     # 8:00 AM IST = 2:30 AM UTC (IST is UTC+5:30)
@@ -16,46 +18,39 @@ jobs:
     steps:
       - name: Trigger Mailer Endpoint
         id: mailer
+        env:
+          MAILER_SECRET: ${{ secrets.MAILER_SECRET }}
+          MAILER_URL: ${{ vars.MAILER_URL }}
         run: |
-          echo "🕗 Firing daily digest at $(date -u '+%Y-%m-%d %H:%M:%S UTC')"
+          if [ -z "$MAILER_URL" ] || [ -z "$MAILER_SECRET" ]; then
+            echo "❌ Set the MAILER_URL variable and the MAILER_SECRET secret first"
+            exit 1
+          fi
+          case "$MAILER_URL" in
+            https://*) ;;
+            *) echo "❌ MAILER_URL must start with https://"; exit 1 ;;
+          esac
 
-          RESPONSE=$(curl -s -w "\n%{http_code}" \
-            "https://planx-production.up.railway.app/api/mailer?secret=${{ secrets.MAILER_SECRET }}")
-
-          HTTP_BODY=$(echo "$RESPONSE" | head -n -1)
-          HTTP_CODE=$(echo "$RESPONSE" | tail -n 1)
-
+          # The reply goes to a file and is never printed: logs of a public repository are public.
+          BODY_FILE=$(mktemp)
+          HTTP_CODE=$(curl -s --max-time 240 -o "$BODY_FILE" -w '%{http_code}' \
+            -H "Authorization: Bearer $MAILER_SECRET" "${MAILER_URL%/}/api/mailer") || true
           echo "HTTP Status: $HTTP_CODE"
-          echo "Response: $HTTP_BODY"
+          echo "http_code=$HTTP_CODE" >> "$GITHUB_OUTPUT"
 
-          # Extract key metrics from JSON
-          OK=$(echo "$HTTP_BODY" | python3 -c "import sys,json; d=json.load(sys.stdin); print(d.get('ok',''))" 2>/dev/null || echo "")
-          OVERDUE=$(echo "$HTTP_BODY" | python3 -c "import sys,json; d=json.load(sys.stdin); print(d.get('overdueEmailsQueued',0))" 2>/dev/null || echo "?")
-          ANOMALY=$(echo "$HTTP_BODY" | python3 -c "import sys,json; d=json.load(sys.stdin); print(d.get('anomalyEmailsQueued',0))" 2>/dev/null || echo "?")
-          MEMBERS=$(echo "$HTTP_BODY" | python3 -c "import sys,json; d=json.load(sys.stdin); print(d.get('memberCount',0))" 2>/dev/null || echo "?")
-          ERR=$(echo "$HTTP_BODY" | python3 -c "import sys,json; d=json.load(sys.stdin); print(d.get('error',''))" 2>/dev/null || echo "")
+          count() { python3 -c 'import sys,json; v=json.load(open(sys.argv[1])).get(sys.argv[2]); print(v if isinstance(v,int) else "?")' "$BODY_FILE" "$1" 2>/dev/null || echo "?"; }
+          for pair in members:memberCount overdue:overdueEmailsQueued anomaly:anomalyEmailsQueued queued:queued; do
+            value=$(count "${pair#*:}")
+            echo "${pair%%:*}=$value" >> "$GITHUB_OUTPUT"
+            echo "${pair#*:}: $value"
+          done
+          rm -f "$BODY_FILE"
 
-          echo "overdue=$OVERDUE" >> $GITHUB_OUTPUT
-          echo "anomaly=$ANOMALY" >> $GITHUB_OUTPUT
-          echo "members=$MEMBERS" >> $GITHUB_OUTPUT
-          echo "http_code=$HTTP_CODE" >> $GITHUB_OUTPUT
-
-          # Fail the job if HTTP error or API returned an error
           if [ "$HTTP_CODE" != "200" ]; then
-            echo "❌ ERROR: HTTP $HTTP_CODE"
-            echo "$HTTP_BODY"
+            echo "❌ ERROR: HTTP $HTTP_CODE. See the server log."
             exit 1
           fi
-
-          if [ "$OK" != "True" ] && [ "$OK" != "true" ] && [ -n "$ERR" ]; then
-            echo "❌ API ERROR: $ERR"
-            exit 1
-          fi
-
-          echo "✅ Digest sent successfully!"
-          echo "   Members: $MEMBERS"
-          echo "   Overdue emails: $OVERDUE"
-          echo "   Anomaly emails: $ANOMALY"
+          echo "✅ Digests queued"
 
       - name: Summary
         if: always()
@@ -63,9 +58,10 @@ jobs:
           echo "### 📧 Nirmaan Daily Digest" >> $GITHUB_STEP_SUMMARY
           echo "| Metric | Value |" >> $GITHUB_STEP_SUMMARY
           echo "|--------|-------|" >> $GITHUB_STEP_SUMMARY
-          echo "| Status | ${{ job.status == 'success' && '✅ Sent' || '❌ Failed' }} |" >> $GITHUB_STEP_SUMMARY
+          echo "| Status | ${{ job.status == 'success' && '✅ Queued' || '❌ Failed' }} |" >> $GITHUB_STEP_SUMMARY
           echo "| Members | ${{ steps.mailer.outputs.members }} |" >> $GITHUB_STEP_SUMMARY
           echo "| Overdue Emails | ${{ steps.mailer.outputs.overdue }} |" >> $GITHUB_STEP_SUMMARY
           echo "| Anomaly Emails | ${{ steps.mailer.outputs.anomaly }} |" >> $GITHUB_STEP_SUMMARY
+          echo "| Emails Queued | ${{ steps.mailer.outputs.queued }} |" >> $GITHUB_STEP_SUMMARY
           echo "| HTTP Status | ${{ steps.mailer.outputs.http_code }} |" >> $GITHUB_STEP_SUMMARY
           echo "| Run Time | $(date -u '+%Y-%m-%d %H:%M UTC') |" >> $GITHUB_STEP_SUMMARY

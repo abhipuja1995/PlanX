@@ -3,4 +3,4 @@
 - [x] Type check, tests, build, browser check
 - [x] Owner OK to push ("push the filter"); review
 - [x] Commit, push, live check (cf241b6; filter styles served live 16:48 IST, signed out)
-- [ ] Signed-in check on the live site
+- [x] Signed-in check on the live site (2026-11-30)

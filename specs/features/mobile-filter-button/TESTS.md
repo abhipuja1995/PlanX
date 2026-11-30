@@ -13,3 +13,8 @@ Local production build with fake data. No automated test covers the screen.
 
 Tab spacing is tighter on phones so part of the next tab shows. The page no
 longer scrolls sideways. Not checked: a real phone. Review: see REVIEW.md.
+
+## Live, signed in (2026-11-30)
+375px simulated phone, real data, no data changed: 44px button, filters start
+hidden, count 1 after choosing a filter, kept while hidden, cleared again, no
+sideways page scroll. Not checked on a physical phone.

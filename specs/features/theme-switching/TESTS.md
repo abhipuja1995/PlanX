@@ -23,3 +23,12 @@ Local production build with a fake Plane server and test-only sign-in.
 - At phone width the tab bar ran off the screen; changed later by the phone
   filter button.
 - Not checked: real devices, other browsers, Google sign-in.
+
+## Live, signed in (2026-11-30)
+The toggle switched both ways on the real dashboard; the earlier setting was
+restored. Contrast on real data (four tabs, Charts, Weekly Report, both themes):
+13,278 text checks. The 17 below target were all in Charts and all in state
+colours set in Plane (2.15:1 to 3.30:1). The loading screen was seen in light.
+
+Open: the owner has not accepted the Plane-colour exception to AC-005, so the
+feature stays open.

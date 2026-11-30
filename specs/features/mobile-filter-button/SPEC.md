@@ -1,6 +1,6 @@
 # FEATURE SPECIFICATION
 
-Status: Approved
+Status: Done
 <!-- Approved by the owner on 2026-11-30 ("approved"). Pushing needs a separate OK. -->
 
 ## 1. Feature Name

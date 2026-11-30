@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { PlaneClient } from "@/lib/plane-client";
 import { allowedProjects } from "@/lib/project-allowlist";
 import { same } from "@/lib/admin-login";
+import { isMeetingNote } from "@/lib/dashboard-views";
 
 const MIN_SECRET_LENGTH = 32;
 // For every value from Plane or from settings that goes into email HTML.
@@ -216,7 +217,8 @@ export async function GET(req: Request) {
         if (!issue.target_date)                         anomalies.push("No Due Date");
         if (!issue.assignees || issue.assignees.length === 0) anomalies.push("Unassigned");
 
-        if (anomalies.length > 0) {
+        // Meeting notes have no dates or owner by nature (specs/features/meeting-notes-tab).
+        if (anomalies.length > 0 && !isMeetingNote({ name: issue.name ?? "", modules: [] })) {
           const creatorId = issue.created_by;
           const m = memberMap[creatorId];
           if (m) {

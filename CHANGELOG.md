@@ -2,6 +2,9 @@
 
 ## 2026-11-30
 ### Added
+- `MOM` tab for meeting notes; they are no longer counted as anomalies, on the
+  dashboard or in the daily email.
+- `Deprecated` tab: tickets in the deprecated state appear only there.
 - `Insights` > `Client health`: allocation and benchmark health per product, with
   lender comments, read from a private Google Sheet. Only the admin sign-in and
   addresses in `HEALTH_VIEWERS` can see it. Needs `HEALTH_SHEET_ID`,

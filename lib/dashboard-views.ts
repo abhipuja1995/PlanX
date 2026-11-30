@@ -61,6 +61,27 @@ export function splitOverdue<T extends Kind & Progress & { due_date: string | nu
   };
 }
 
+// Meeting notes are stored as Plane items (specs/features/meeting-notes-tab). The daily email has no modules,
+// so for it the title alone decides.
+export function isMeetingNote(i: { name: string; modules: string[] }): boolean {
+  return i.modules.some(m => m.trim().toLowerCase() === "minutes of meeting") || /\bmom\b|\bminutes of meeting\b/i.test(i.name);
+}
+
+// The Plane state decides, in the spellings people use (specs/features/deprecated-list).
+export function isDeprecated(i: { state_name: string }): boolean {
+  return /^(deprecat|depricat|depreciat)|^depriciated$/i.test(i.state_name.trim());
+}
+
+// ISO dates, newest first; items without one go last. Returns a new list.
+export function newestFirst<K extends string, T extends Record<K, string | null>>(items: T[], field: K): T[] {
+  return [...items].sort((a, b) => (b[field] ?? "").localeCompare(a[field] ?? ""));
+}
+
+export function matchesSearch(i: { project_identifier: string; sequence_id: number; name: string }, term: string): boolean {
+  const wanted = term.trim().toLowerCase();
+  return !wanted || `${i.project_identifier}-${i.sequence_id} ${i.name}`.toLowerCase().includes(wanted);
+}
+
 interface FilterableIssue {
   project_id: string; project_name: string; state_name: string; priority: string;
   assignees: string[]; created_by: string; cycle: string | null; modules: string[];

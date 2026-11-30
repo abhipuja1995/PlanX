@@ -145,3 +145,9 @@ body {
 .client-items li.health-note { justify-content: flex-start; }
 .health-warning { margin-bottom: 10px; padding: 10px 14px; border: 1px solid var(--c-amber-500); border-radius: 8px; color: var(--c-amber-500); font-size: 0.82rem; }
 .health-read { margin-top: 10px; color: var(--text-secondary); font-size: 0.75rem; }
+
+/* MOM and Deprecated lists */
+.health-bar input { width: min(260px, 100%); min-width: 0; padding: 8px 10px; border: 1px solid var(--control-border); border-radius: 8px; background: var(--field-bg); color: var(--text-primary); font-family: inherit; font-size: 0.85rem; }
+.health-bar input:focus-visible, .record-title a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.record-title { min-width: 220px; max-width: 420px; font-weight: 600; overflow-wrap: anywhere; }
+.record-title a { color: var(--c-blue-400); text-decoration: none; }

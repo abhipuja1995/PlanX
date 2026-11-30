@@ -5,11 +5,12 @@ import { useSession, signOut } from "next-auth/react";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { ClientsTab } from "@/components/ClientsTab";
 import { ClientHealth } from "@/components/ClientHealth";
+import { RecordList } from "@/components/RecordList";
 import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer,
   AreaChart, Area, PieChart, Pie, Cell, RadialBarChart, RadialBar,
 } from "recharts";
-import { VIEWS, issuesInView, isBug, isDone, isOpen, overdueDays, splitOverdue, filterChoices, type ViewKey } from "@/lib/dashboard-views";
+import { VIEWS, issuesInView, isBug, isDone, isOpen, isMeetingNote, isDeprecated, overdueDays, splitOverdue, filterChoices, type ViewKey } from "@/lib/dashboard-views";
 
 interface Issue {
   id: string;
@@ -615,9 +616,9 @@ function InsightsTab({ issues, subTab, setSubTab, clients, health }: {
   const active   = useMemo(() => issues.filter(i => !isDone(i)), [issues]);
   const total    = active.length;
   const overdueIssues    = useMemo(() => issues.filter(i => !isDone(i) && isOverdue(i)), [issues]);
-  const anomalyIssues    = useMemo(() => issues.filter(i => !isDone(i) && ANOMALY_TYPES.some(a => a.check(i))), [issues]);
+  const anomalyIssues    = useMemo(() => issues.filter(i => !isDone(i) && !isMeetingNote(i) && ANOMALY_TYPES.some(a => a.check(i))), [issues]);
   const unassignedIssues = useMemo(() => issues.filter(i => !isDone(i) && i.assignees.length === 0), [issues]);
-  const noDateIssues     = useMemo(() => issues.filter(i => !isDone(i) && !i.due_date), [issues]);
+  const noDateIssues     = useMemo(() => issues.filter(i => !isDone(i) && !isMeetingNote(i) && !i.due_date), [issues]);
   const staleIssues      = useMemo(() => issues.filter(isStale), [issues]);
   const wipIssues        = useMemo(() => issues.filter(i => i.state_group === "started"), [issues]);
   const completedThisWeek= useMemo(() => issues.filter(i => isDone(i) && i.completed_at && new Date(i.completed_at) >= weekAgo), [issues]);
@@ -1523,7 +1524,7 @@ export default function PlaneDashboard() {
   }, []);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState<"overall" | "overdue" | "anomaly" | "insights">("overall");
+  const [activeTab, setActiveTab] = useState<"overall" | "overdue" | "anomaly" | "insights" | "mom" | "deprecated">("overall");
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
 
   const [fProjects,    setFProjects]    = useState<string[]>([]);
@@ -1595,7 +1596,12 @@ export default function PlaneDashboard() {
     if (next !== "sales" && (insightsSubTab === "clients" || insightsSubTab === "health")) setInsightsSubTab("summary"); // Sales only
   };
   // Everything below reads `scoped`, never `issues`: that is what keeps a view limited to its projects.
-  const scoped = useMemo(() => issuesInView(issues, view), [issues, view]);
+  const inView = useMemo(() => issuesInView(issues, view), [issues, view]);
+  // Deprecated tickets are taken out here, once, so no list or figure below can include them.
+  const scoped = useMemo(() => inView.filter(i => !isDeprecated(i)), [inView]);
+  const deprecated = useMemo(() => inView.filter(isDeprecated), [inView]);
+  const meetingNotes = useMemo(() => scoped.filter(isMeetingNote), [scoped]);
+  const workItems = useMemo(() => scoped.filter(i => !isMeetingNote(i)), [scoped]); // what anomalies are checked on
   const choices = useMemo(() => filterChoices(scoped), [scoped]);
 
   const filtered = useMemo(() => {
@@ -1616,13 +1622,15 @@ export default function PlaneDashboard() {
   // The tab count is what the three overdue sections show, so dashboard filters apply to it too.
   const overdueCount = overdue.bugs.length + overdue.features.length + overdue.other.length;
   const cycleStatus: CycleStatus = enriching ? "loading" : cycleFailed ? "unavailable" : "ready";
-  const anomalyCount = useMemo(() => scoped.filter(i => !isDone(i) && ANOMALY_TYPES.some(a => a.check(i))).length, [scoped]);
+  const anomalyCount = useMemo(() => workItems.filter(i => !isDone(i) && ANOMALY_TYPES.some(a => a.check(i))).length, [workItems]);
 
   const tabs = [
     { key: "overall"  as const, label: "Overall",  count: scoped.length },
     { key: "overdue"  as const, label: "Overdue",  count: overdueCount },
     { key: "anomaly"  as const, label: "Anomaly",  count: anomalyCount },
     { key: "insights" as const, label: "Insights", count: null },
+    { key: "mom"      as const, label: "MOM",      count: meetingNotes.length },
+    { key: "deprecated" as const, label: "Deprecated", count: deprecated.length },
   ];
 
   const showFilters = activeTab === "overall" || activeTab === "overdue";
@@ -1735,7 +1743,10 @@ export default function PlaneDashboard() {
       {!loading && !error && activeTab === "insights" && <InsightsTab key={view} issues={scoped} subTab={insightsSubTab} setSubTab={setInsightsSubTab}
         clients={view === "sales" ? <ClientsTab issues={scoped} status={cycleStatus === "ready" && clientDataIncomplete ? "unavailable" : cycleStatus} hrefFor={issueUrl} /> : null}
         health={view === "sales" && healthAllowed ? <ClientHealth /> : null} />}
-      {!loading && !error && activeTab === "anomaly"  && <AnomalyTab key={view} issues={scoped} />}
+      {!loading && !error && activeTab === "anomaly"  && <AnomalyTab key={view} issues={workItems} />}
+      {!loading && !error && activeTab === "mom" && <RecordList key={`mom-${view}`} kind="mom" items={meetingNotes} hrefFor={issueUrl}
+        note={cycleStatus === "ready" && !clientDataIncomplete ? null : "Some module data is not available, so notes may be found by title only and this list may be incomplete."} />}
+      {!loading && !error && activeTab === "deprecated" && <RecordList key={`deprecated-${view}`} kind="deprecated" items={deprecated} hrefFor={issueUrl} />}
 
 
       {!loading && !error && activeTab === "overdue" && <OverdueSections split={overdue} cycleStatus={cycleStatus} />}

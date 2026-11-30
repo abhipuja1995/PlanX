@@ -1565,6 +1565,8 @@ export default function PlaneDashboard() {
 
   const hasFilters = fProjects.length || fCreatedBys.length || fAssignees.length || fModules.length || fCycles.length || fPriorities.length || fStates.length || fDateFrom || fDateTo;
   const clearFilters = () => { setFProjects([]); setFCreatedBys([]); setFAssignees([]); setFModules([]); setFCycles([]); setFPriorities([]); setFStates([]); setFDateFrom(""); setFDateTo(""); };
+  const activeFilters = [fProjects, fCreatedBys, fAssignees, fModules, fCycles, fPriorities, fStates, fDateFrom, fDateTo].filter(v => v.length > 0).length;
+  const [filtersOpen, setFiltersOpen] = useState(false); // phones only; wider screens always show the filters
 
   const selectView = (next: ViewKey) => { setView(next); clearFilters(); };
   // Everything below reads `scoped`, never `issues`: that is what keeps a view limited to its projects.
@@ -1652,18 +1654,29 @@ export default function PlaneDashboard() {
       </div>
 
       {/* Tabs */}
-      <div style={{ display: "flex", gap: 4, borderBottom: "1px solid var(--border-glass)", marginBottom: "1.5rem" }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 8, borderBottom: "1px solid var(--border-glass)", marginBottom: "1.5rem" }}>
+        <div className="tab-list">
         {tabs.map(tab => (
           <button key={tab.key} onClick={() => { if (tab.key !== activeTab) setInsightsSubTab("summary"); setActiveTab(tab.key); }} style={{ padding: "8px 20px", background: "none", border: "none", borderBottom: activeTab === tab.key ? "2px solid var(--c-blue-500)" : "2px solid transparent", color: activeTab === tab.key ? "var(--c-blue-500)" : "var(--text-secondary)", fontWeight: activeTab === tab.key ? 700 : 400, fontSize: "0.9rem", cursor: "pointer", marginBottom: -1, display: "flex", alignItems: "center", gap: 6 }}>
             {tab.label}
             {tab.count !== null && tab.count > 0 && <span style={{ background: activeTab === tab.key ? "rgba(59,130,246,0.2)" : "var(--overlay-08)", color: activeTab === tab.key ? "var(--c-blue-400)" : "var(--text-secondary)", borderRadius: 9999, padding: "1px 8px", fontSize: "0.72rem", fontWeight: 700 }}>{tab.count}</span>}
           </button>
         ))}
+        </div>
+        {showFilters && lastUpdated && (
+          <button type="button" className="filter-button" aria-expanded={filtersOpen} aria-controls="dashboard-filters"
+            aria-label={activeFilters ? `Filters, ${activeFilters} active` : "Filters"} onClick={() => setFiltersOpen(open => !open)}>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M3 5h18l-7 8v6l-4-2v-4z" />
+            </svg>
+            {activeFilters > 0 && <span className="filter-count" aria-hidden="true">{activeFilters}</span>}
+          </button>
+        )}
       </div>
 
       {/* Filters */}
       {showFilters && lastUpdated && (
-        <div style={{ background: "var(--bg-card)", border: "1px solid var(--border-glass)", borderRadius: 12, padding: "1.25rem 1.5rem", marginBottom: "1.5rem", display: "flex", flexWrap: "wrap", gap: "1.25rem", alignItems: "flex-end" }}>
+        <div id="dashboard-filters" className={filtersOpen ? "filter-panel filter-panel-open" : "filter-panel"} style={{ background: "var(--bg-card)", border: "1px solid var(--border-glass)", borderRadius: 12, padding: "1.25rem 1.5rem", marginBottom: "1.5rem", display: "flex", flexWrap: "wrap", gap: "1.25rem", alignItems: "flex-end" }}>
           <MultiSelect label="Project"    selected={fProjects}   options={choices.projects.map(p   => ({ value: p.id, label: p.name }))} onChange={setFProjects} />
           <MultiSelect label="Created by" selected={fCreatedBys} options={choices.members.map(m    => ({ value: m,    label: m }))}      onChange={setFCreatedBys} />
           <MultiSelect label="Assignee"   selected={fAssignees}  options={choices.members.map(m    => ({ value: m,    label: m }))}      onChange={setFAssignees} />

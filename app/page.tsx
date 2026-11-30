@@ -4,6 +4,7 @@ import { useState, useEffect, useMemo, useRef, useCallback } from "react";
 import { useSession, signOut } from "next-auth/react";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { ClientsTab } from "@/components/ClientsTab";
+import { ClientHealth } from "@/components/ClientHealth";
 import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer,
   AreaChart, Area, PieChart, Pie, Cell, RadialBarChart, RadialBar,
@@ -584,11 +585,12 @@ function MetricTile({ label, value, sub, color }: { label: string; value: string
 const CHART_COLORS = ["var(--c-blue-500)","var(--c-violet-500)","var(--c-emerald-500)","var(--c-amber-500)","var(--c-red-500)","var(--c-pink-500)","var(--c-cyan-500)","var(--c-lime-500)"];
 
 // ── InsightsTab ────────────────────────────────────────────────────────────
-type InsightsSubTab = "summary" | "charts" | "daily" | "weekly" | "clients";
+type InsightsSubTab = "summary" | "charts" | "daily" | "weekly" | "clients" | "health";
 
-function InsightsTab({ issues, subTab, setSubTab, clients }: {
+function InsightsTab({ issues, subTab, setSubTab, clients, health }: {
   issues: Issue[]; subTab: InsightsSubTab; setSubTab: (t: InsightsSubTab) => void;
   clients: React.ReactNode; // the Clients sub-tab; null outside the Sales view
+  health: React.ReactNode;  // Client health; null outside the Sales view or without permission
 }) {
   const [drilldown, setDrilldown] = useState<{ title: string; issues: Issue[] } | null>(null);
   const [stateTime, setStateTime] = useState<"all" | "week" | "month">("all");
@@ -854,6 +856,7 @@ function InsightsTab({ issues, subTab, setSubTab, clients }: {
           { k: "daily",   label: "🤖 Daily AI Snapshot" },
           { k: "weekly",  label: "📅 Weekly Report" },
           ...(clients ? [{ k: "clients", label: "👥 Clients" }] : []),
+          ...(health ? [{ k: "health", label: "🩺 Client health" }] : []),
         ].map(t => (
           <button key={t.k} onClick={() => setSubTab(t.k as typeof subTab)} style={subTabStyle(t.k)}>{t.label}</button>
         ))}
@@ -880,6 +883,7 @@ function InsightsTab({ issues, subTab, setSubTab, clients }: {
       </div>
 
       {subTab === "clients" && clients}
+      {subTab === "health" && health}
 
       {/* ── SUMMARY TAB ── */}
       {subTab === "summary" && (
@@ -1509,6 +1513,14 @@ export default function PlaneDashboard() {
   const [enriching, setEnriching] = useState(false);
   const [cycleFailed, setCycleFailed] = useState(false);
   const [clientDataIncomplete, setClientDataIncomplete] = useState(false);
+  // Whether to show the tab only; the server checks again before giving any data.
+  const [healthAllowed, setHealthAllowed] = useState(false);
+  useEffect(() => {
+    fetch("/api/client-health?access=1", { cache: "no-store" })
+      .then(r => (r.ok ? r.json() : null))
+      .then(body => setHealthAllowed(body?.allowed === true)) // a sign-in page also answers 200, so check the body
+      .catch(() => setHealthAllowed(false));
+  }, []);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<"overall" | "overdue" | "anomaly" | "insights">("overall");
@@ -1580,7 +1592,7 @@ export default function PlaneDashboard() {
   const selectView = (next: ViewKey) => {
     setView(next);
     clearFilters();
-    if (next !== "sales" && insightsSubTab === "clients") setInsightsSubTab("summary"); // Clients exists only for Sales
+    if (next !== "sales" && (insightsSubTab === "clients" || insightsSubTab === "health")) setInsightsSubTab("summary"); // Sales only
   };
   // Everything below reads `scoped`, never `issues`: that is what keeps a view limited to its projects.
   const scoped = useMemo(() => issuesInView(issues, view), [issues, view]);
@@ -1721,7 +1733,8 @@ export default function PlaneDashboard() {
 
       {/* keyed by view: AI text from one view can never show under another, even if it arrives late */}
       {!loading && !error && activeTab === "insights" && <InsightsTab key={view} issues={scoped} subTab={insightsSubTab} setSubTab={setInsightsSubTab}
-        clients={view === "sales" ? <ClientsTab issues={scoped} status={cycleStatus === "ready" && clientDataIncomplete ? "unavailable" : cycleStatus} hrefFor={issueUrl} /> : null} />}
+        clients={view === "sales" ? <ClientsTab issues={scoped} status={cycleStatus === "ready" && clientDataIncomplete ? "unavailable" : cycleStatus} hrefFor={issueUrl} /> : null}
+        health={view === "sales" && healthAllowed ? <ClientHealth /> : null} />}
       {!loading && !error && activeTab === "anomaly"  && <AnomalyTab key={view} issues={scoped} />}
 
 

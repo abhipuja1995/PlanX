@@ -2,6 +2,10 @@
 
 ## 2026-11-30
 ### Added
+- `Insights` > `Client health`: allocation and benchmark health per product, with
+  lender comments, read from a private Google Sheet. Only the admin sign-in and
+  addresses in `HEALTH_VIEWERS` can see it. Needs `HEALTH_SHEET_ID`,
+  `HEALTH_SA_EMAIL` and `HEALTH_SA_KEY` on the server.
 - Sales & Client Service: `Insights` has a `Clients` view with sales and servicing funnels and a
   summary per client. Set `PLANE_CLIENTS` on the server to name the clients.
 - Dark and light themes with a toggle; follows the device until you choose.

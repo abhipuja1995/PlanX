@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useMemo, useRef, useCallback } from "react";
 import { useSession, signOut } from "next-auth/react";
+import { ThemeToggle } from "@/components/ThemeToggle";
 import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer,
   AreaChart, Area, PieChart, Pie, Cell, RadialBarChart, RadialBar,
@@ -41,19 +42,19 @@ function issueUrl(issue: Issue) {
 }
 
 const PRIORITY_META: Record<string, { label: string; color: string; bg: string }> = {
-  urgent: { label: "Urgent", color: "#ef4444", bg: "rgba(239,68,68,0.12)" },
-  high:   { label: "High",   color: "#f97316", bg: "rgba(249,115,22,0.12)" },
-  medium: { label: "Medium", color: "#eab308", bg: "rgba(234,179,8,0.12)" },
-  low:    { label: "Low",    color: "#22c55e", bg: "rgba(34,197,94,0.12)" },
-  none:   { label: "None",   color: "#64748b", bg: "rgba(100,116,139,0.12)" },
+  urgent: { label: "Urgent", color: "var(--c-red-500)", bg: "rgba(239,68,68,0.12)" },
+  high:   { label: "High",   color: "var(--c-orange-500)", bg: "rgba(249,115,22,0.12)" },
+  medium: { label: "Medium", color: "var(--c-yellow-500)", bg: "rgba(234,179,8,0.12)" },
+  low:    { label: "Low",    color: "var(--c-green-500)", bg: "rgba(34,197,94,0.12)" },
+  none:   { label: "None",   color: "var(--c-slate-500)", bg: "rgba(100,116,139,0.12)" },
 };
 
 const ANOMALY_TYPES = [
-  { key: "no_start_date", label: "No Start Date", color: "#f97316", check: (i: Issue) => !i.start_date },
-  { key: "no_due_date",   label: "No Due Date",   color: "#ef4444", check: (i: Issue) => !i.due_date },
-  { key: "no_cycle",      label: "No Cycle",      color: "#a78bfa", check: (i: Issue) => !i.cycle },
-  { key: "no_module",     label: "No Module",     color: "#34d399", check: (i: Issue) => i.modules.length === 0 },
-  { key: "unassigned",    label: "Unassigned",    color: "#38bdf8", check: (i: Issue) => i.assignees.length === 0 },
+  { key: "no_start_date", label: "No Start Date", color: "var(--c-orange-500)", check: (i: Issue) => !i.start_date },
+  { key: "no_due_date",   label: "No Due Date",   color: "var(--c-red-500)", check: (i: Issue) => !i.due_date },
+  { key: "no_cycle",      label: "No Cycle",      color: "var(--c-violet-400)", check: (i: Issue) => !i.cycle },
+  { key: "no_module",     label: "No Module",     color: "var(--c-emerald-400)", check: (i: Issue) => i.modules.length === 0 },
+  { key: "unassigned",    label: "Unassigned",    color: "var(--c-sky-400)", check: (i: Issue) => i.assignees.length === 0 },
 ];
 
 const INSIGHT_TAGS = ["Bug", "Lender Integration", "Vendor Integration"];
@@ -99,7 +100,7 @@ function Badge({ text, color, bg }: { text: string; color: string; bg: string })
 }
 
 // ── Tag cell with expand/collapse ─────────────────────────────────────────
-function TagCell({ labels, color = "#38bdf8", bg = "rgba(56,189,248,0.1)", emptyColor = "var(--text-secondary)" }: {
+function TagCell({ labels, color = "var(--c-sky-400)", bg = "rgba(56,189,248,0.1)", emptyColor = "var(--text-secondary)" }: {
   labels: string[]; color?: string; bg?: string; emptyColor?: string;
 }) {
   const [expanded, setExpanded] = useState(false);
@@ -112,13 +113,13 @@ function TagCell({ labels, color = "#38bdf8", bg = "rgba(56,189,248,0.1)", empty
       {visible.map(l => <Badge key={l} text={l} color={color} bg={bg} />)}
       {!expanded && hidden > 0 && (
         <button onClick={e => { e.stopPropagation(); setExpanded(true); }}
-          style={{ fontSize: "0.7rem", color: "#60a5fa", background: "rgba(59,130,246,0.1)", border: "none", borderRadius: 9999, padding: "2px 7px", cursor: "pointer", fontWeight: 600 }}>
+          style={{ fontSize: "0.7rem", color: "var(--c-blue-400)", background: "rgba(59,130,246,0.1)", border: "none", borderRadius: 9999, padding: "2px 7px", cursor: "pointer", fontWeight: 600 }}>
           +{hidden}
         </button>
       )}
       {expanded && labels.length > SHOW && (
         <button onClick={e => { e.stopPropagation(); setExpanded(false); }}
-          style={{ fontSize: "0.7rem", color: "#94a3b8", background: "rgba(255,255,255,0.06)", border: "none", borderRadius: 9999, padding: "2px 7px", cursor: "pointer" }}>
+          style={{ fontSize: "0.7rem", color: "var(--c-slate-400)", background: "var(--overlay-06)", border: "none", borderRadius: 9999, padding: "2px 7px", cursor: "pointer" }}>
           less
         </button>
       )}
@@ -157,15 +158,15 @@ function MultiSelect({ label, selected, options, onChange }: {
       <label style={{ fontSize: "0.7rem", color: "var(--text-secondary)", textTransform: "uppercase", letterSpacing: "0.05em", fontWeight: 600 }}>{label}</label>
       <button
         onClick={() => setOpen(o => !o)}
-        style={{ background: "rgba(15,23,42,0.8)", border: "1px solid var(--border-glass)", color: selected.length > 0 ? "var(--text-primary)" : "var(--text-secondary)", padding: "6px 10px", borderRadius: 8, fontSize: "0.82rem", outline: "none", cursor: "pointer", textAlign: "left", display: "flex", justifyContent: "space-between", alignItems: "center", gap: 6 }}
+        style={{ background: "var(--inset-80)", border: "1px solid var(--control-border)", color: selected.length > 0 ? "var(--text-primary)" : "var(--text-secondary)", padding: "6px 10px", borderRadius: 8, fontSize: "0.82rem", outline: "none", cursor: "pointer", textAlign: "left", display: "flex", justifyContent: "space-between", alignItems: "center", gap: 6 }}
       >
         <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{displayLabel}</span>
-        <span style={{ fontSize: "0.6rem", opacity: 0.6 }}>▼</span>
+        <span style={{ fontSize: "0.6rem", opacity: 1 }}>▼</span>
       </button>
       {open && (
-        <div style={{ position: "absolute", top: "100%", left: 0, zIndex: 100, background: "#1e293b", border: "1px solid var(--border-glass)", borderRadius: 8, minWidth: "100%", maxHeight: 220, overflowY: "auto", marginTop: 4, boxShadow: "0 8px 24px rgba(0,0,0,0.4)" }}>
+        <div style={{ position: "absolute", top: "100%", left: 0, zIndex: 100, background: "var(--surface)", border: "1px solid var(--border-glass)", borderRadius: 8, minWidth: "100%", maxHeight: 220, overflowY: "auto", marginTop: 4, boxShadow: "0 8px 24px var(--shadow)" }}>
           {selected.length > 0 && (
-            <button onClick={() => onChange([])} style={{ width: "100%", padding: "6px 12px", background: "none", border: "none", borderBottom: "1px solid var(--border-glass)", color: "#ef4444", fontSize: "0.78rem", cursor: "pointer", textAlign: "left" }}>
+            <button onClick={() => onChange([])} style={{ width: "100%", padding: "6px 12px", background: "none", border: "none", borderBottom: "1px solid var(--border-glass)", color: "var(--c-red-500)", fontSize: "0.78rem", cursor: "pointer", textAlign: "left" }}>
               Clear
             </button>
           )}
@@ -175,7 +176,7 @@ function MultiSelect({ label, selected, options, onChange }: {
               onMouseLeave={e => (e.currentTarget.style.background = "transparent")}
             >
               <input type="checkbox" checked={selected.includes(o.value)} onChange={() => toggle(o.value)}
-                style={{ accentColor: "#3b82f6", width: 14, height: 14, cursor: "pointer", flexShrink: 0 }} />
+                style={{ accentColor: "var(--c-blue-500)", width: 14, height: 14, cursor: "pointer", flexShrink: 0 }} />
               {o.label}
             </label>
           ))}
@@ -203,7 +204,7 @@ function IssueRow({ issue, children, showOverdue, showCycleEnd = false, depth = 
   return (
     <>
       <tr
-        style={{ borderBottom: "1px solid rgba(255,255,255,0.04)" }}
+        style={{ borderBottom: "1px solid var(--overlay-04)" }}
         onMouseEnter={e => (e.currentTarget.style.background = depth > 0 ? "rgba(59,130,246,0.06)" : "rgba(59,130,246,0.04)")}
         onMouseLeave={e => (e.currentTarget.style.background = depth > 0 ? "rgba(59,130,246,0.02)" : "transparent")}
       >
@@ -212,7 +213,7 @@ function IssueRow({ issue, children, showOverdue, showCycleEnd = false, depth = 
           <div style={{ display: "flex", alignItems: "flex-start", gap: 6, paddingLeft: indentPx }}>
             {hasChildren ? (
               <button onClick={() => setExpanded(x => !x)}
-                style={{ flexShrink: 0, width: 18, height: 18, borderRadius: 4, background: "rgba(59,130,246,0.15)", border: "none", color: "#60a5fa", fontSize: "0.7rem", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", marginTop: 1 }}>
+                style={{ flexShrink: 0, width: 18, height: 18, borderRadius: 4, background: "rgba(59,130,246,0.15)", border: "none", color: "var(--c-blue-400)", fontSize: "0.7rem", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", marginTop: 1 }}>
                 {expanded ? "▾" : "▸"}
               </button>
             ) : depth === 0 ? (
@@ -224,19 +225,19 @@ function IssueRow({ issue, children, showOverdue, showCycleEnd = false, depth = 
               <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
                 <a href={issueUrl(issue)} target="_blank" rel="noopener noreferrer"
                   style={{ color: "var(--text-secondary)", fontSize: "0.72rem", fontWeight: 600, textDecoration: "none", whiteSpace: "nowrap" }}
-                  onMouseEnter={e => (e.currentTarget.style.color = "#60a5fa")}
+                  onMouseEnter={e => (e.currentTarget.style.color = "var(--c-blue-400)")}
                   onMouseLeave={e => (e.currentTarget.style.color = "var(--text-secondary)")}>
                   {issue.project_identifier}-{issue.sequence_id}
                 </a>
                 {hasChildren && (
-                  <span style={{ fontSize: "0.68rem", fontWeight: 700, color: "#60a5fa", background: "rgba(59,130,246,0.15)", padding: "1px 6px", borderRadius: 9999 }}>
+                  <span style={{ fontSize: "0.68rem", fontWeight: 700, color: "var(--c-blue-400)", background: "rgba(59,130,246,0.15)", padding: "1px 6px", borderRadius: 9999 }}>
                     {children!.length}
                   </span>
                 )}
               </div>
               <a href={issueUrl(issue)} target="_blank" rel="noopener noreferrer"
                 style={{ fontWeight: 500, lineHeight: 1.4, color: "inherit", textDecoration: "none", wordBreak: "break-word" }}
-                onMouseEnter={e => (e.currentTarget.style.color = "#93c5fd")}
+                onMouseEnter={e => (e.currentTarget.style.color = "var(--c-blue-300)")}
                 onMouseLeave={e => (e.currentTarget.style.color = "inherit")}>
                 {issue.name}
               </a>
@@ -268,17 +269,17 @@ function IssueRow({ issue, children, showOverdue, showCycleEnd = false, depth = 
         <td style={{ ...td, whiteSpace: "nowrap", color: "var(--text-secondary)", fontSize: "0.8rem" }}>{fmt(issue.start_date)}</td>
         {/* Due Date */}
         <td style={td}>
-          <span style={{ color: days ? "#ef4444" : "var(--text-secondary)", fontWeight: days ? 600 : 400, fontSize: "0.8rem", whiteSpace: "nowrap" }}>{fmt(issue.due_date)}</span>
+          <span style={{ color: days ? "var(--c-red-500)" : "var(--text-secondary)", fontWeight: days ? 600 : 400, fontSize: "0.8rem", whiteSpace: "nowrap" }}>{fmt(issue.due_date)}</span>
         </td>
         {/* Overdue col */}
         {showOverdue && (
           <td style={td}>
-            {days !== null ? <span style={{ background: "rgba(239,68,68,0.15)", color: "#f87171", padding: "3px 10px", borderRadius: 9999, fontSize: "0.78rem", fontWeight: 700, whiteSpace: "nowrap" }}>{days}d</span> : "—"}
+            {days !== null ? <span style={{ background: "rgba(239,68,68,0.15)", color: "var(--c-red-400)", padding: "3px 10px", borderRadius: 9999, fontSize: "0.78rem", fontWeight: 700, whiteSpace: "nowrap" }}>{days}d</span> : "—"}
           </td>
         )}
         {/* Cycle */}
         <td style={td}>
-          {issue.cycle ? <Badge text={issue.cycle} color="#a78bfa" bg="rgba(167,139,250,0.12)" /> : <span style={{ color: "var(--text-secondary)" }}>—</span>}
+          {issue.cycle ? <Badge text={issue.cycle} color="var(--c-violet-400)" bg="rgba(167,139,250,0.12)" /> : <span style={{ color: "var(--text-secondary)" }}>—</span>}
           {showCycleEnd && <div style={{ marginTop: 4, fontSize: "0.75rem", color: "var(--text-secondary)", whiteSpace: "nowrap" }}>Ended {fmt(issue.cycle_end_date)}</div>}
         </td>
         {/* Tags */}
@@ -287,7 +288,7 @@ function IssueRow({ issue, children, showOverdue, showCycleEnd = false, depth = 
         </td>
         {/* Modules */}
         <td style={{ ...td, maxWidth: 180 }}>
-          <TagCell labels={issue.modules} color="#34d399" bg="rgba(52,211,153,0.1)" />
+          <TagCell labels={issue.modules} color="var(--c-emerald-400)" bg="rgba(52,211,153,0.1)" />
         </td>
         {/* Project */}
         <td style={{ ...td, whiteSpace: "nowrap", color: "var(--text-secondary)", fontSize: "0.8rem" }}>{issue.project_name}</td>
@@ -323,7 +324,7 @@ function IssueTable({ issues, allIssues, showOverdue, flat = false, showCycleEnd
     <div style={{ overflowX: "auto" }}>
       <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.85rem" }}>
         <thead>
-          <tr style={{ borderBottom: "1px solid var(--border-glass)", background: "rgba(15,23,42,0.4)" }}>
+          <tr style={{ borderBottom: "1px solid var(--border-glass)", background: "var(--inset-40)" }}>
             <th style={th}>Issue</th>
             <th style={th}>State</th>
             <th style={th}>Priority</th>
@@ -370,7 +371,7 @@ function OverdueSections({ split, cycleStatus }: { split: ReturnType<typeof spli
           <section key={s.key} aria-labelledby={`overdue-${s.key}`} style={{ background: "var(--bg-card)", border: "1px solid var(--border-glass)", borderRadius: 12, overflow: "hidden" }}>
             <h2 id={`overdue-${s.key}`} style={{ margin: 0, padding: "0.9rem 14px", fontSize: "1rem", fontWeight: 700, display: "flex", alignItems: "center", gap: 8, borderBottom: "1px solid var(--border-glass)" }}>
               {s.title}
-              {!waiting && <span style={{ background: "rgba(255,255,255,0.08)", color: "var(--text-secondary)", borderRadius: 9999, padding: "1px 9px", fontSize: "0.78rem" }}>{list.length}</span>}
+              {!waiting && <span style={{ background: "var(--overlay-08)", color: "var(--text-secondary)", borderRadius: 9999, padding: "1px 9px", fontSize: "0.78rem" }}>{list.length}</span>}
             </h2>
             {waiting || list.length === 0
               ? <p role={waiting ? "status" : undefined} style={{ margin: 0, padding: "1.25rem 14px", color: "var(--text-secondary)", fontSize: "0.85rem" }}>
@@ -390,7 +391,7 @@ function InsightBar({ label, count, total, color }: { label: string; count: numb
   return (
     <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
       <div style={{ width: 130, fontSize: "0.78rem", color: "var(--text-primary)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", flexShrink: 0 }}>{label}</div>
-      <div style={{ flex: 1, height: 8, background: "rgba(255,255,255,0.06)", borderRadius: 9999, overflow: "hidden" }}>
+      <div style={{ flex: 1, height: 8, background: "var(--overlay-06)", borderRadius: 9999, overflow: "hidden" }}>
         <div style={{ width: `${pct}%`, height: "100%", background: color, borderRadius: 9999, transition: "width 0.5s ease" }} />
       </div>
       <div style={{ width: 42, textAlign: "right", fontSize: "0.78rem", color: "var(--text-secondary)", flexShrink: 0 }}>{count}</div>
@@ -401,7 +402,7 @@ function InsightBar({ label, count, total, color }: { label: string; count: numb
 
 function InsightCard({ title, children, accent }: { title: string; children: React.ReactNode; accent: string }) {
   return (
-    <div style={{ background: "var(--bg-card)", border: `1px solid ${accent}33`, borderRadius: 12, padding: "1.25rem 1.5rem", display: "flex", flexDirection: "column", gap: 12 }}>
+    <div style={{ background: "var(--bg-card)", border: `1px solid color-mix(in srgb, ${accent} 20%, transparent)`, borderRadius: 12, padding: "1.25rem 1.5rem", display: "flex", flexDirection: "column", gap: 12 }}>
       <div style={{ fontSize: "0.78rem", fontWeight: 700, color: accent, textTransform: "uppercase", letterSpacing: "0.08em" }}>{title}</div>
       {children}
     </div>
@@ -413,7 +414,7 @@ function ClickCount({ count, color, onClick }: { count: number; color?: string; 
   return (
     <button onClick={onClick} disabled={count === 0}
       style={{ background: "none", border: "none", padding: 0, cursor: count > 0 ? "pointer" : "default",
-        color: count > 0 ? (color ?? "#60a5fa") : "var(--text-secondary)",
+        color: count > 0 ? (color ?? "var(--c-blue-400)") : "var(--text-secondary)",
         fontWeight: count > 0 ? 700 : 400, fontSize: "inherit",
         textDecoration: count > 0 ? "underline dotted" : "none" }}>
       {count}
@@ -435,9 +436,9 @@ function DrilldownModal({ title, issues, onClose }: { title: string; issues: Iss
       display: "flex", alignItems: "flex-start", justifyContent: "center",
       paddingTop: "5vh", overflowY: "auto" }}>
       <div onClick={e => e.stopPropagation()}
-        style={{ background: "#1e293b", border: "1px solid var(--border-glass)", borderRadius: 16,
+        style={{ background: "var(--surface)", border: "1px solid var(--border-glass)", borderRadius: 16,
           width: "min(860px, 92vw)", maxHeight: "85vh", display: "flex", flexDirection: "column",
-          boxShadow: "0 24px 64px rgba(0,0,0,0.5)", marginBottom: "5vh" }}>
+          boxShadow: "0 24px 64px var(--shadow)", marginBottom: "5vh" }}>
         {/* Header */}
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center",
           padding: "1rem 1.5rem", borderBottom: "1px solid var(--border-glass)", flexShrink: 0 }}>
@@ -448,7 +449,7 @@ function DrilldownModal({ title, issues, onClose }: { title: string; issues: Iss
             </div>
           </div>
           <button onClick={onClose}
-            style={{ background: "rgba(255,255,255,0.06)", border: "1px solid var(--border-glass)",
+            style={{ background: "var(--overlay-06)", border: "1px solid var(--border-glass)",
               borderRadius: 8, color: "var(--text-secondary)", width: 32, height: 32,
               cursor: "pointer", fontSize: "1.1rem", display: "flex", alignItems: "center", justifyContent: "center" }}>
             ×
@@ -461,7 +462,7 @@ function DrilldownModal({ title, issues, onClose }: { title: string; issues: Iss
             : issues.map((issue, idx) => (
               <div key={issue.id}
                 style={{ display: "flex", alignItems: "flex-start", gap: 10, padding: "10px 1.5rem",
-                  borderBottom: idx < issues.length - 1 ? "1px solid rgba(255,255,255,0.04)" : "none",
+                  borderBottom: idx < issues.length - 1 ? "1px solid var(--overlay-04)" : "none",
                   transition: "background 0.1s" }}
                 onMouseEnter={e => (e.currentTarget.style.background = "rgba(59,130,246,0.05)")}
                 onMouseLeave={e => (e.currentTarget.style.background = "transparent")}>
@@ -469,7 +470,7 @@ function DrilldownModal({ title, issues, onClose }: { title: string; issues: Iss
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <span>
                     <a href={issueUrl(issue)} target="_blank" rel="noopener noreferrer"
-                      style={{ color: "#60a5fa", fontWeight: 700, fontSize: "0.8rem", textDecoration: "none", fontFamily: "monospace" }}
+                      style={{ color: "var(--c-blue-400)", fontWeight: 700, fontSize: "0.8rem", textDecoration: "none", fontFamily: "monospace" }}
                       onMouseEnter={e => (e.currentTarget.style.textDecoration = "underline")}
                       onMouseLeave={e => (e.currentTarget.style.textDecoration = "none")}>
                       {issue.project_identifier}-{issue.sequence_id}
@@ -477,7 +478,7 @@ function DrilldownModal({ title, issues, onClose }: { title: string; issues: Iss
                     {" "}
                     <a href={issueUrl(issue)} target="_blank" rel="noopener noreferrer"
                       style={{ color: "var(--text-primary)", fontSize: "0.85rem", textDecoration: "none" }}
-                      onMouseEnter={e => (e.currentTarget.style.color = "#93c5fd")}
+                      onMouseEnter={e => (e.currentTarget.style.color = "var(--c-blue-300)")}
                       onMouseLeave={e => (e.currentTarget.style.color = "var(--text-primary)")}>
                       {issue.name}
                     </a>
@@ -485,7 +486,7 @@ function DrilldownModal({ title, issues, onClose }: { title: string; issues: Iss
                   <div style={{ display: "flex", gap: 8, marginTop: 3, flexWrap: "wrap" }}>
                     <span style={{ fontSize: "0.72rem", color: "var(--text-secondary)" }}>{issue.state_name}</span>
                     {issue.assignees.length > 0 && <span style={{ fontSize: "0.72rem", color: "var(--text-secondary)" }}>· {issue.assignees.join(", ")}</span>}
-                    {issue.due_date && <span style={{ fontSize: "0.72rem", color: isOverdue(issue) ? "#ef4444" : "var(--text-secondary)" }}>· Due {fmt(issue.due_date)}</span>}
+                    {issue.due_date && <span style={{ fontSize: "0.72rem", color: isOverdue(issue) ? "var(--c-red-500)" : "var(--text-secondary)" }}>· Due {fmt(issue.due_date)}</span>}
                   </div>
                 </div>
               </div>
@@ -531,11 +532,11 @@ function getWeekBuckets(n = 8) {
 
 // ── RAG badge ─────────────────────────────────────────────────────────────
 function RAGBadge({ rag, label }: { rag: string; label: string }) {
-  const color = rag === "green" ? "#22c55e" : rag === "amber" ? "#f59e0b" : "#ef4444";
+  const color = rag === "green" ? "var(--c-green-500)" : rag === "amber" ? "var(--c-amber-500)" : "var(--c-red-500)";
   const bg    = rag === "green" ? "rgba(34,197,94,0.12)" : rag === "amber" ? "rgba(245,158,11,0.12)" : "rgba(239,68,68,0.12)";
   const dot   = rag === "green" ? "🟢" : rag === "amber" ? "🟡" : "🔴";
   return (
-    <span style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "6px 16px", background: bg, border: `1px solid ${color}40`, borderRadius: 9999, fontSize: "0.85rem", fontWeight: 700, color }}>
+    <span style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "6px 16px", background: bg, border: `1px solid color-mix(in srgb, ${color} 25%, transparent)`, borderRadius: 9999, fontSize: "0.85rem", fontWeight: 700, color }}>
       {dot} {label}
     </span>
   );
@@ -544,14 +545,14 @@ function RAGBadge({ rag, label }: { rag: string; label: string }) {
 // ── Insights sub-components ───────────────────────────────────────────────
 function AIInsightCard({ icon, title, items, color, loading }: { icon: string; title: string; items: string[]; color: string; loading: boolean }) {
   return (
-    <div style={{ background: "var(--bg-card)", border: `1px solid ${color}30`, borderRadius: 14, padding: "1.2rem 1.4rem", flex: 1, minWidth: 260 }}>
+    <div style={{ background: "var(--bg-card)", border: `1px solid color-mix(in srgb, ${color} 19%, transparent)`, borderRadius: 14, padding: "1.2rem 1.4rem", flex: 1, minWidth: 260 }}>
       <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 12 }}>
         <span style={{ fontSize: "1.2rem" }}>{icon}</span>
         <span style={{ fontWeight: 700, fontSize: "0.9rem", color }}>{title}</span>
       </div>
       {loading ? (
         <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-          {[1,2,3].map(n => <div key={n} style={{ height: 14, background: "rgba(255,255,255,0.06)", borderRadius: 7, width: `${60 + n*10}%`, animation: "pulse 1.5s ease-in-out infinite" }} />)}
+          {[1,2,3].map(n => <div key={n} style={{ height: 14, background: "var(--overlay-06)", borderRadius: 7, width: `${60 + n*10}%`, animation: "pulse 1.5s ease-in-out infinite" }} />)}
         </div>
       ) : (
         <ul style={{ margin: 0, padding: 0, listStyle: "none", display: "flex", flexDirection: "column", gap: 8 }}>
@@ -577,7 +578,7 @@ function MetricTile({ label, value, sub, color }: { label: string; value: string
   );
 }
 
-const CHART_COLORS = ["#3b82f6","#8b5cf6","#10b981","#f59e0b","#ef4444","#ec4899","#06b6d4","#84cc16"];
+const CHART_COLORS = ["var(--c-blue-500)","var(--c-violet-500)","var(--c-emerald-500)","var(--c-amber-500)","var(--c-red-500)","var(--c-pink-500)","var(--c-cyan-500)","var(--c-lime-500)"];
 
 // ── InsightsTab ────────────────────────────────────────────────────────────
 type InsightsSubTab = "summary" | "charts" | "daily" | "weekly";
@@ -596,10 +597,10 @@ function InsightsTab({ issues, subTab, setSubTab }: {
   const openDrilldown = (title: string, list: Issue[]) => setDrilldown({ title, issues: list });
   const closeDrilldown = () => setDrilldown(null);
 
-  const thS: React.CSSProperties = { padding: "6px 10px", textAlign: "left", color: "var(--text-secondary)", fontWeight: 600, fontSize: "0.7rem", textTransform: "uppercase", letterSpacing: "0.05em", whiteSpace: "nowrap", background: "rgba(15,23,42,0.3)" };
+  const thS: React.CSSProperties = { padding: "6px 10px", textAlign: "left", color: "var(--text-secondary)", fontWeight: 600, fontSize: "0.7rem", textTransform: "uppercase", letterSpacing: "0.05em", whiteSpace: "nowrap", background: "var(--inset-30)" };
   const tdS: React.CSSProperties = { padding: "8px 10px", verticalAlign: "middle", fontSize: "0.82rem" };
   const tblStyle: React.CSSProperties = { width: "100%", borderCollapse: "collapse" };
-  const rowStyle: React.CSSProperties = { borderBottom: "1px solid rgba(255,255,255,0.04)" };
+  const rowStyle: React.CSSProperties = { borderBottom: "1px solid var(--overlay-04)" };
 
   // ── Core metrics ──────────────────────────────────────────────────────
   const today = new Date(); today.setHours(0,0,0,0);
@@ -785,7 +786,7 @@ function InsightsTab({ issues, subTab, setSubTab }: {
     return Array.from(m.values()).filter(c => !creatorSearch || c.name.toLowerCase().includes(creatorSearch.toLowerCase())).sort((a,b) => b.issues.length - a.issues.length);
   }, [issues, creatorSearch]);
 
-  const TAG_COLORS: Record<string,string> = { "Bug": "#ef4444", "Lender Integration": "#a78bfa", "Vendor Integration": "#38bdf8" };
+  const TAG_COLORS: Record<string,string> = { "Bug": "var(--c-red-500)", "Lender Integration": "var(--c-violet-400)", "Vendor Integration": "var(--c-sky-400)" };
 
   // ── AI Insights fetch ─────────────────────────────────────────────────
   const fetchAI = useCallback(async () => {
@@ -830,9 +831,9 @@ function InsightsTab({ issues, subTab, setSubTab }: {
 
   const subTabStyle = (k: string): React.CSSProperties => ({
     padding: "7px 18px", borderRadius: 9999, fontSize: "0.82rem", fontWeight: 600,
-    cursor: "pointer", border: `1px solid ${subTab === k ? "#3b82f6" : "var(--border-glass)"}`,
+    cursor: "pointer", border: `1px solid ${subTab === k ? "var(--c-blue-500)" : "var(--border-glass)"}`,
     background: subTab === k ? "rgba(59,130,246,0.15)" : "transparent",
-    color: subTab === k ? "#60a5fa" : "var(--text-secondary)",
+    color: subTab === k ? "var(--c-blue-400)" : "var(--text-secondary)",
     transition: "all 0.15s",
   });
 
@@ -856,12 +857,12 @@ function InsightsTab({ issues, subTab, setSubTab }: {
       {/* KPI row — always visible */}
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(150px, 1fr))", gap: "1rem" }}>
         {[
-          { label: "Active",    val: total,                   color: "#60a5fa", list: active },
-          { label: "Overdue",   val: overdueIssues.length,    color: "#ef4444", list: overdueIssues },
-          { label: "WIP",       val: wipIssues.length,        color: "#a78bfa", list: wipIssues },
-          { label: "Stale 5d+", val: staleIssues.length,      color: "#f59e0b", list: staleIssues },
-          { label: "Anomalies", val: anomalyIssues.length,    color: "#f97316", list: anomalyIssues },
-          { label: "No Due Date",val: noDateIssues.length,    color: "#fbbf24", list: noDateIssues },
+          { label: "Active",    val: total,                   color: "var(--c-blue-400)", list: active },
+          { label: "Overdue",   val: overdueIssues.length,    color: "var(--c-red-500)", list: overdueIssues },
+          { label: "WIP",       val: wipIssues.length,        color: "var(--c-violet-400)", list: wipIssues },
+          { label: "Stale 5d+", val: staleIssues.length,      color: "var(--c-amber-500)", list: staleIssues },
+          { label: "Anomalies", val: anomalyIssues.length,    color: "var(--c-orange-500)", list: anomalyIssues },
+          { label: "No Due Date",val: noDateIssues.length,    color: "var(--c-amber-400)", list: noDateIssues },
         ].map(k => (
           <div key={k.label} style={kpi}>
             <span style={{ fontSize: "0.68rem", color: "var(--text-secondary)", textTransform: "uppercase", fontWeight: 700, letterSpacing: "0.05em" }}>{k.label}</span>
@@ -878,11 +879,11 @@ function InsightsTab({ issues, subTab, setSubTab }: {
         <div style={{ display: "flex", flexDirection: "column", gap: "1.5rem" }}>
 
           {/* Priority */}
-          <InsightCard title="By Priority" accent="#f97316">
+          <InsightCard title="By Priority" accent="var(--c-orange-500)">
             {byPriority.map(p => (
               <div key={p.key} style={{ display: "flex", alignItems: "center", gap: 10 }}>
                 <div style={{ width: 130, fontSize: "0.78rem", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", flexShrink: 0 }}>{p.label}</div>
-                <div style={{ flex: 1, height: 8, background: "rgba(255,255,255,0.06)", borderRadius: 9999, overflow: "hidden" }}>
+                <div style={{ flex: 1, height: 8, background: "var(--overlay-06)", borderRadius: 9999, overflow: "hidden" }}>
                   <div style={{ width: `${total > 0 ? (p.count / total) * 100 : 0}%`, height: "100%", background: p.color, borderRadius: 9999 }} />
                 </div>
                 <div style={{ width: 42, textAlign: "right", fontSize: "0.78rem", color: "var(--text-secondary)", flexShrink: 0 }}>
@@ -893,10 +894,10 @@ function InsightsTab({ issues, subTab, setSubTab }: {
           </InsightCard>
 
           {/* By State */}
-          <InsightCard title="By State" accent="#60a5fa">
+          <InsightCard title="By State" accent="var(--c-blue-400)">
             <div style={{ display: "flex", gap: 6, marginBottom: 8 }}>
               {(["all","week","month"] as const).map(t => (
-                <button key={t} onClick={() => setStateTime(t)} style={{ padding: "4px 12px", borderRadius: 9999, fontSize: "0.75rem", fontWeight: 600, cursor: "pointer", border: `1px solid ${stateTime === t ? "#3b82f6" : "var(--border-glass)"}`, background: stateTime === t ? "rgba(59,130,246,0.15)" : "transparent", color: stateTime === t ? "#60a5fa" : "var(--text-secondary)" }}>
+                <button key={t} onClick={() => setStateTime(t)} style={{ padding: "4px 12px", borderRadius: 9999, fontSize: "0.75rem", fontWeight: 600, cursor: "pointer", border: `1px solid ${stateTime === t ? "var(--c-blue-500)" : "var(--border-glass)"}`, background: stateTime === t ? "rgba(59,130,246,0.15)" : "transparent", color: stateTime === t ? "var(--c-blue-400)" : "var(--text-secondary)" }}>
                   {t === "all" ? "All Time" : t === "week" ? "This Week" : "This Month"}
                 </button>
               ))}
@@ -912,8 +913,8 @@ function InsightsTab({ issues, subTab, setSubTab }: {
                   <tr key={s.name} style={rowStyle} onMouseEnter={e=>(e.currentTarget.style.background="rgba(59,130,246,0.04)")} onMouseLeave={e=>(e.currentTarget.style.background="transparent")}>
                     <td style={tdS}><span style={{ display: "flex", alignItems: "center", gap: 6 }}><span style={{ width: 8, height: 8, borderRadius: "50%", background: s.color, flexShrink: 0 }} />{s.name}</span></td>
                     <td style={{ ...tdS, textAlign: "right" }}><ClickCount count={s.issuesTotal.length} onClick={() => openDrilldown(`State: ${s.name}`, s.issuesTotal)} /></td>
-                    <td style={{ ...tdS, textAlign: "right" }}><ClickCount count={s.issuesOverdue.length} color="#ef4444" onClick={() => openDrilldown(`State: ${s.name} — Overdue`, s.issuesOverdue)} /></td>
-                    <td style={{ ...tdS, textAlign: "right" }}><ClickCount count={s.issuesDoneAfterDue.length} color="#f97316" onClick={() => openDrilldown(`State: ${s.name} — Done After Due`, s.issuesDoneAfterDue)} /></td>
+                    <td style={{ ...tdS, textAlign: "right" }}><ClickCount count={s.issuesOverdue.length} color="var(--c-red-500)" onClick={() => openDrilldown(`State: ${s.name} — Overdue`, s.issuesOverdue)} /></td>
+                    <td style={{ ...tdS, textAlign: "right" }}><ClickCount count={s.issuesDoneAfterDue.length} color="var(--c-orange-500)" onClick={() => openDrilldown(`State: ${s.name} — Done After Due`, s.issuesDoneAfterDue)} /></td>
                   </tr>
                 ))}
               </tbody></table>
@@ -921,7 +922,7 @@ function InsightsTab({ issues, subTab, setSubTab }: {
           </InsightCard>
 
           {/* By Cycle */}
-          <InsightCard title="By Cycle" accent="#a78bfa">
+          <InsightCard title="By Cycle" accent="var(--c-violet-400)">
             {byCycleEnhanced.rows.length === 0
               ? <span style={{ color: "var(--text-secondary)", fontSize: "0.82rem" }}>No cycle data yet…</span>
               : <div style={{ overflowX: "auto" }}>
@@ -930,15 +931,15 @@ function InsightsTab({ issues, subTab, setSubTab }: {
                     <th style={{ ...thS, textAlign: "right" }}>End Date</th>
                     <th style={{ ...thS, textAlign: "right" }}>Total</th>
                     {byCycleEnhanced.topStates.map(s => <th key={s} style={{ ...thS, textAlign: "right" }}>{s}</th>)}
-                    <th style={{ ...thS, textAlign: "right", color: "#f97316" }}>Spilled</th>
+                    <th style={{ ...thS, textAlign: "right", color: "var(--c-orange-500)" }}>Spilled</th>
                   </tr></thead><tbody>
                     {byCycleEnhanced.rows.map(row => (
                       <tr key={row.cycleName} style={rowStyle} onMouseEnter={e=>(e.currentTarget.style.background="rgba(167,139,250,0.04)")} onMouseLeave={e=>(e.currentTarget.style.background="transparent")}>
-                        <td style={{ ...tdS, fontWeight: 600, minWidth: 120, whiteSpace: "nowrap", color: row.cycleName === "(No Cycle)" ? "var(--text-secondary)" : "#c4b5fd" }}>{row.cycleName}</td>
+                        <td style={{ ...tdS, fontWeight: 600, minWidth: 120, whiteSpace: "nowrap", color: row.cycleName === "(No Cycle)" ? "var(--text-secondary)" : "var(--c-violet-300)" }}>{row.cycleName}</td>
                         <td style={{ ...tdS, textAlign: "right", color: "var(--text-secondary)", fontSize: "0.75rem" }}>{fmt(row.end_date)}</td>
-                        <td style={{ ...tdS, textAlign: "right" }}><ClickCount count={row.total} color="#a78bfa" onClick={() => openDrilldown(`Cycle: ${row.cycleName}`, row.allIssues)} /></td>
+                        <td style={{ ...tdS, textAlign: "right" }}><ClickCount count={row.total} color="var(--c-violet-400)" onClick={() => openDrilldown(`Cycle: ${row.cycleName}`, row.allIssues)} /></td>
                         {byCycleEnhanced.topStates.map(s => <td key={s} style={{ ...tdS, textAlign: "right" }}><ClickCount count={row.byState[s]?.length ?? 0} onClick={() => openDrilldown(`Cycle: ${row.cycleName} — ${s}`, row.byState[s] ?? [])} /></td>)}
-                        <td style={{ ...tdS, textAlign: "right" }}><ClickCount count={row.spilled.length} color="#f97316" onClick={() => openDrilldown(`Cycle: ${row.cycleName} — Spillovers`, row.spilled)} /></td>
+                        <td style={{ ...tdS, textAlign: "right" }}><ClickCount count={row.spilled.length} color="var(--c-orange-500)" onClick={() => openDrilldown(`Cycle: ${row.cycleName} — Spillovers`, row.spilled)} /></td>
                       </tr>
                     ))}
                   </tbody></table>
@@ -946,7 +947,7 @@ function InsightsTab({ issues, subTab, setSubTab }: {
           </InsightCard>
 
           {/* By Module */}
-          <InsightCard title="By Module" accent="#34d399">
+          <InsightCard title="By Module" accent="var(--c-emerald-400)">
             {byModuleEnhanced.rows.length === 0
               ? <span style={{ color: "var(--text-secondary)", fontSize: "0.82rem" }}>No module data yet…</span>
               : <div style={{ overflowX: "auto" }}>
@@ -957,8 +958,8 @@ function InsightsTab({ issues, subTab, setSubTab }: {
                   </tr></thead><tbody>
                     {byModuleEnhanced.rows.map(row => (
                       <tr key={row.modName} style={rowStyle} onMouseEnter={e=>(e.currentTarget.style.background="rgba(52,211,153,0.04)")} onMouseLeave={e=>(e.currentTarget.style.background="transparent")}>
-                        <td style={{ ...tdS, fontWeight: 600, minWidth: 140, whiteSpace: "nowrap", color: row.modName === "(No Module)" ? "var(--text-secondary)" : "#6ee7b7" }}>{row.modName}</td>
-                        <td style={{ ...tdS, textAlign: "right" }}><ClickCount count={row.total} color="#34d399" onClick={() => openDrilldown(`Module: ${row.modName}`, row.allIssues)} /></td>
+                        <td style={{ ...tdS, fontWeight: 600, minWidth: 140, whiteSpace: "nowrap", color: row.modName === "(No Module)" ? "var(--text-secondary)" : "var(--c-emerald-300)" }}>{row.modName}</td>
+                        <td style={{ ...tdS, textAlign: "right" }}><ClickCount count={row.total} color="var(--c-emerald-400)" onClick={() => openDrilldown(`Module: ${row.modName}`, row.allIssues)} /></td>
                         {byModuleEnhanced.topStates.map(s => <td key={s} style={{ ...tdS, textAlign: "right" }}><ClickCount count={row.byState[s]?.length ?? 0} onClick={() => openDrilldown(`Module: ${row.modName} — ${s}`, row.byState[s] ?? [])} /></td>)}
                       </tr>
                     ))}
@@ -967,12 +968,12 @@ function InsightsTab({ issues, subTab, setSubTab }: {
           </InsightCard>
 
           {/* Tags */}
-          <InsightCard title="Tags — Bug · Lender Integration · Vendor Integration" accent="#38bdf8">
+          <InsightCard title="Tags — Bug · Lender Integration · Vendor Integration" accent="var(--c-sky-400)">
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(240px, 1fr))", gap: 12 }}>
               {byTagEnhanced.map(t => {
-                const color = TAG_COLORS[t.tag] ?? "#60a5fa";
+                const color = TAG_COLORS[t.tag] ?? "var(--c-blue-400)";
                 return (
-                  <div key={t.tag} style={{ background: "rgba(255,255,255,0.03)", borderRadius: 10, padding: "0.85rem 1rem", display: "flex", flexDirection: "column", gap: 10 }}>
+                  <div key={t.tag} style={{ background: "var(--overlay-03)", borderRadius: 10, padding: "0.85rem 1rem", display: "flex", flexDirection: "column", gap: 10 }}>
                     <div style={{ fontSize: "0.85rem", fontWeight: 700, color }}>{t.tag}</div>
                     <div style={{ display: "flex", gap: 14 }}>
                       {[{ label: "Week", list: t.weekIssues },{ label: "Month", list: t.monthIssues },{ label: "All", list: t.tagIssues }].map(({ label, list }) => (
@@ -982,7 +983,7 @@ function InsightsTab({ issues, subTab, setSubTab }: {
                         </div>
                       ))}
                     </div>
-                    <div style={{ borderTop: "1px solid rgba(255,255,255,0.06)", paddingTop: 8, display: "flex", flexDirection: "column", gap: 4 }}>
+                    <div style={{ borderTop: "1px solid var(--overlay-06)", paddingTop: 8, display: "flex", flexDirection: "column", gap: 4 }}>
                       {Object.entries(t.byState).sort(([,a],[,b]) => b.count - a.count).map(([sName, { count, color: sColor, issues: sIssues }]) => (
                         <div key={sName} style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                           <span style={{ display: "flex", alignItems: "center", gap: 5, fontSize: "0.75rem", color: "var(--text-secondary)" }}>
@@ -1000,29 +1001,29 @@ function InsightsTab({ issues, subTab, setSubTab }: {
           </InsightCard>
 
           {/* By Assignee with search */}
-          <InsightCard title="By Assignee" accent="#38bdf8">
+          <InsightCard title="By Assignee" accent="var(--c-sky-400)">
             <input
               placeholder="🔍 Search assignee…"
               value={assigneeSearch} onChange={e => setAssigneeSearch(e.target.value)}
-              style={{ marginBottom: 10, padding: "6px 12px", background: "rgba(255,255,255,0.06)", border: "1px solid var(--border-glass)", borderRadius: 8, color: "var(--text-primary)", fontSize: "0.82rem", outline: "none", width: 260 }}
+              style={{ marginBottom: 10, padding: "6px 12px", background: "var(--overlay-06)", border: "1px solid var(--border-glass)", borderRadius: 8, color: "var(--text-primary)", fontSize: "0.82rem", outline: "none", width: 260 }}
             />
             <div style={{ overflowX: "auto" }}>
               <table style={tblStyle}><thead><tr>
                 <th style={thS}>Assignee</th>
                 <th style={{ ...thS, textAlign: "right" }}>Total</th>
                 <th style={{ ...thS, textAlign: "right" }}>Open</th>
-                <th style={{ ...thS, textAlign: "right", color: "#ef4444" }}>Overdue</th>
-                <th style={{ ...thS, textAlign: "right", color: "#34d399" }}>Done</th>
-                <th style={{ ...thS, textAlign: "right", color: "#f97316" }}>Spillovers</th>
+                <th style={{ ...thS, textAlign: "right", color: "var(--c-red-500)" }}>Overdue</th>
+                <th style={{ ...thS, textAlign: "right", color: "var(--c-emerald-400)" }}>Done</th>
+                <th style={{ ...thS, textAlign: "right", color: "var(--c-orange-500)" }}>Spillovers</th>
               </tr></thead><tbody>
                 {byAssigneeFiltered.map(a => (
                   <tr key={a.name} style={rowStyle} onMouseEnter={e=>(e.currentTarget.style.background="rgba(56,189,248,0.04)")} onMouseLeave={e=>(e.currentTarget.style.background="transparent")}>
                     <td style={{ ...tdS, fontWeight: 600, minWidth: 140, whiteSpace: "nowrap", color: a.name === "(Unassigned)" ? "var(--text-secondary)" : "var(--text-primary)" }}>{a.name}</td>
                     <td style={{ ...tdS, textAlign: "right" }}><ClickCount count={a.total.length} onClick={() => openDrilldown(`${a.name} — All`, a.total)} /></td>
-                    <td style={{ ...tdS, textAlign: "right" }}><ClickCount count={a.open.length} color="#60a5fa" onClick={() => openDrilldown(`${a.name} — Open`, a.open)} /></td>
-                    <td style={{ ...tdS, textAlign: "right" }}><ClickCount count={a.overdue.length} color="#ef4444" onClick={() => openDrilldown(`${a.name} — Overdue`, a.overdue)} /></td>
-                    <td style={{ ...tdS, textAlign: "right" }}><ClickCount count={a.done.length} color="#34d399" onClick={() => openDrilldown(`${a.name} — Done`, a.done)} /></td>
-                    <td style={{ ...tdS, textAlign: "right" }}><ClickCount count={a.spillovers.length} color="#f97316" onClick={() => openDrilldown(`${a.name} — Spillovers`, a.spillovers)} /></td>
+                    <td style={{ ...tdS, textAlign: "right" }}><ClickCount count={a.open.length} color="var(--c-blue-400)" onClick={() => openDrilldown(`${a.name} — Open`, a.open)} /></td>
+                    <td style={{ ...tdS, textAlign: "right" }}><ClickCount count={a.overdue.length} color="var(--c-red-500)" onClick={() => openDrilldown(`${a.name} — Overdue`, a.overdue)} /></td>
+                    <td style={{ ...tdS, textAlign: "right" }}><ClickCount count={a.done.length} color="var(--c-emerald-400)" onClick={() => openDrilldown(`${a.name} — Done`, a.done)} /></td>
+                    <td style={{ ...tdS, textAlign: "right" }}><ClickCount count={a.spillovers.length} color="var(--c-orange-500)" onClick={() => openDrilldown(`${a.name} — Spillovers`, a.spillovers)} /></td>
                   </tr>
                 ))}
               </tbody></table>
@@ -1030,18 +1031,18 @@ function InsightsTab({ issues, subTab, setSubTab }: {
           </InsightCard>
 
           {/* By Creator with search */}
-          <InsightCard title="By Creator" accent="#c084fc">
+          <InsightCard title="By Creator" accent="var(--c-purple-400)">
             <input
               placeholder="🔍 Search creator…"
               value={creatorSearch} onChange={e => setCreatorSearch(e.target.value)}
-              style={{ marginBottom: 10, padding: "6px 12px", background: "rgba(255,255,255,0.06)", border: "1px solid var(--border-glass)", borderRadius: 8, color: "var(--text-primary)", fontSize: "0.82rem", outline: "none", width: 260 }}
+              style={{ marginBottom: 10, padding: "6px 12px", background: "var(--overlay-06)", border: "1px solid var(--border-glass)", borderRadius: 8, color: "var(--text-primary)", fontSize: "0.82rem", outline: "none", width: 260 }}
             />
             <div style={{ overflowX: "auto" }}>
               <table style={tblStyle}><thead><tr>
                 <th style={thS}>Creator</th>
                 <th style={{ ...thS, textAlign: "right" }}>Total Created</th>
                 <th style={{ ...thS, textAlign: "right" }}>Open</th>
-                <th style={{ ...thS, textAlign: "right", color: "#34d399" }}>Done</th>
+                <th style={{ ...thS, textAlign: "right", color: "var(--c-emerald-400)" }}>Done</th>
               </tr></thead><tbody>
                 {allCreators.map(c => {
                   const done = c.issues.filter(isDone);
@@ -1049,9 +1050,9 @@ function InsightsTab({ issues, subTab, setSubTab }: {
                   return (
                     <tr key={c.name} style={rowStyle} onMouseEnter={e=>(e.currentTarget.style.background="rgba(192,132,252,0.04)")} onMouseLeave={e=>(e.currentTarget.style.background="transparent")}>
                       <td style={{ ...tdS, fontWeight: 600, minWidth: 140, whiteSpace: "nowrap" }}>{c.name}</td>
-                      <td style={{ ...tdS, textAlign: "right" }}><ClickCount count={c.issues.length} color="#c084fc" onClick={() => openDrilldown(`Created by ${c.name}`, c.issues)} /></td>
-                      <td style={{ ...tdS, textAlign: "right" }}><ClickCount count={open.length} color="#60a5fa" onClick={() => openDrilldown(`Created by ${c.name} — Open`, open)} /></td>
-                      <td style={{ ...tdS, textAlign: "right" }}><ClickCount count={done.length} color="#34d399" onClick={() => openDrilldown(`Created by ${c.name} — Done`, done)} /></td>
+                      <td style={{ ...tdS, textAlign: "right" }}><ClickCount count={c.issues.length} color="var(--c-purple-400)" onClick={() => openDrilldown(`Created by ${c.name}`, c.issues)} /></td>
+                      <td style={{ ...tdS, textAlign: "right" }}><ClickCount count={open.length} color="var(--c-blue-400)" onClick={() => openDrilldown(`Created by ${c.name} — Open`, open)} /></td>
+                      <td style={{ ...tdS, textAlign: "right" }}><ClickCount count={done.length} color="var(--c-emerald-400)" onClick={() => openDrilldown(`Created by ${c.name} — Done`, done)} /></td>
                     </tr>
                   );
                 })}
@@ -1066,31 +1067,31 @@ function InsightsTab({ issues, subTab, setSubTab }: {
         <div style={{ display: "flex", flexDirection: "column", gap: "1.5rem" }}>
 
           {/* Created vs Resolved */}
-          <InsightCard title="Created vs Resolved — Last 8 Weeks" accent="#3b82f6">
+          <InsightCard title="Created vs Resolved — Last 8 Weeks" accent="var(--c-blue-500)">
             <div style={{ width: "100%", height: 280 }}>
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={createdVsResolvedData} margin={{ top: 5, right: 20, left: 0, bottom: 5 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.06)" />
-                  <XAxis dataKey="week" tick={{ fill: "#64748b", fontSize: 11 }} axisLine={false} tickLine={false} />
-                  <YAxis tick={{ fill: "#64748b", fontSize: 11 }} axisLine={false} tickLine={false} />
-                  <Tooltip contentStyle={{ background: "#1e293b", border: "1px solid rgba(255,255,255,0.1)", borderRadius: 8, fontSize: 12 }} />
-                  <Legend wrapperStyle={{ fontSize: 12, color: "#94a3b8" }} />
-                  <Bar dataKey="Created"  fill="#3b82f6" radius={[4,4,0,0]} />
-                  <Bar dataKey="Resolved" fill="#22c55e" radius={[4,4,0,0]} />
+                  <CartesianGrid strokeDasharray="3 3" stroke="var(--overlay-06)" />
+                  <XAxis dataKey="week" tick={{ fill: "var(--c-slate-500)", fontSize: 11 }} axisLine={false} tickLine={false} />
+                  <YAxis tick={{ fill: "var(--c-slate-500)", fontSize: 11 }} axisLine={false} tickLine={false} />
+                  <Tooltip contentStyle={{ background: "var(--surface)", border: "1px solid var(--overlay-10)", borderRadius: 8, fontSize: 12 }} />
+                  <Legend wrapperStyle={{ fontSize: 12, color: "var(--c-slate-400)" }} />
+                  <Bar dataKey="Created"  fill="var(--c-blue-500)" radius={[4,4,0,0]} />
+                  <Bar dataKey="Resolved" fill="var(--c-green-500)" radius={[4,4,0,0]} />
                 </BarChart>
               </ResponsiveContainer>
             </div>
             <div style={{ display: "flex", gap: 20, marginTop: 8, flexWrap: "wrap" }}>
               <span style={{ fontSize: "0.78rem", color: "var(--text-secondary)" }}>
-                ⚡ This week: <strong style={{ color: "#3b82f6" }}>{createdThisWeek.length} created</strong> vs <strong style={{ color: "#22c55e" }}>{completedThisWeek.length} resolved</strong>
-                {createdThisWeek.length > completedThisWeek.length ? <span style={{ color: "#f59e0b", marginLeft: 6 }}>⚠ Backlog growing</span> : <span style={{ color: "#22c55e", marginLeft: 6 }}>✓ Keeping pace</span>}
+                ⚡ This week: <strong style={{ color: "var(--c-blue-500)" }}>{createdThisWeek.length} created</strong> vs <strong style={{ color: "var(--c-green-500)" }}>{completedThisWeek.length} resolved</strong>
+                {createdThisWeek.length > completedThisWeek.length ? <span style={{ color: "var(--c-amber-500)", marginLeft: 6 }}>⚠ Backlog growing</span> : <span style={{ color: "var(--c-green-500)", marginLeft: 6 }}>✓ Keeping pace</span>}
               </span>
             </div>
           </InsightCard>
 
           {/* State Distribution + Priority side by side */}
           <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "1.5rem" }}>
-            <InsightCard title="State Distribution" accent="#8b5cf6">
+            <InsightCard title="State Distribution" accent="var(--c-violet-500)">
               <div style={{ width: "100%", height: 260 }}>
                 <ResponsiveContainer width="100%" height="100%">
                   <PieChart>
@@ -1099,21 +1100,21 @@ function InsightsTab({ issues, subTab, setSubTab }: {
                         <Cell key={idx} fill={entry.color || CHART_COLORS[idx % CHART_COLORS.length]} />
                       ))}
                     </Pie>
-                    <Tooltip contentStyle={{ background: "#1e293b", border: "1px solid rgba(255,255,255,0.1)", borderRadius: 8, fontSize: 12 }} />
-                    <Legend wrapperStyle={{ fontSize: 11, color: "#94a3b8" }} />
+                    <Tooltip contentStyle={{ background: "var(--surface)", border: "1px solid var(--overlay-10)", borderRadius: 8, fontSize: 12 }} />
+                    <Legend wrapperStyle={{ fontSize: 11, color: "var(--c-slate-400)" }} />
                   </PieChart>
                 </ResponsiveContainer>
               </div>
             </InsightCard>
 
-            <InsightCard title="Priority Breakdown" accent="#f59e0b">
+            <InsightCard title="Priority Breakdown" accent="var(--c-amber-500)">
               <div style={{ width: "100%", height: 260 }}>
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={priorityChartData} layout="vertical" margin={{ left: 10, right: 20 }}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.06)" horizontal={false} />
-                    <XAxis type="number" tick={{ fill: "#64748b", fontSize: 11 }} axisLine={false} tickLine={false} />
-                    <YAxis type="category" dataKey="name" tick={{ fill: "#94a3b8", fontSize: 11 }} axisLine={false} tickLine={false} width={65} />
-                    <Tooltip contentStyle={{ background: "#1e293b", border: "1px solid rgba(255,255,255,0.1)", borderRadius: 8, fontSize: 12 }} />
+                    <CartesianGrid strokeDasharray="3 3" stroke="var(--overlay-06)" horizontal={false} />
+                    <XAxis type="number" tick={{ fill: "var(--c-slate-500)", fontSize: 11 }} axisLine={false} tickLine={false} />
+                    <YAxis type="category" dataKey="name" tick={{ fill: "var(--c-slate-400)", fontSize: 11 }} axisLine={false} tickLine={false} width={65} />
+                    <Tooltip contentStyle={{ background: "var(--surface)", border: "1px solid var(--overlay-10)", borderRadius: 8, fontSize: 12 }} />
                     <Bar dataKey="value" radius={[0,4,4,0]}>
                       {priorityChartData.map((entry, idx) => <Cell key={idx} fill={entry.color} />)}
                     </Bar>
@@ -1124,15 +1125,15 @@ function InsightsTab({ issues, subTab, setSubTab }: {
           </div>
 
           {/* WIP by Assignee */}
-          <InsightCard title="Work In Progress — By Assignee (Top 10)" accent="#a78bfa">
+          <InsightCard title="Work In Progress — By Assignee (Top 10)" accent="var(--c-violet-400)">
             <div style={{ width: "100%", height: Math.max(200, wipByAssignee.length * 36 + 40) }}>
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={wipByAssignee} layout="vertical" margin={{ left: 10, right: 30 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.06)" horizontal={false} />
-                  <XAxis type="number" tick={{ fill: "#64748b", fontSize: 11 }} axisLine={false} tickLine={false} />
-                  <YAxis type="category" dataKey="name" tick={{ fill: "#94a3b8", fontSize: 11 }} axisLine={false} tickLine={false} width={130} />
-                  <Tooltip contentStyle={{ background: "#1e293b", border: "1px solid rgba(255,255,255,0.1)", borderRadius: 8, fontSize: 12 }} />
-                  <Bar dataKey="value" fill="#8b5cf6" radius={[0,4,4,0]} name="WIP Issues" />
+                  <CartesianGrid strokeDasharray="3 3" stroke="var(--overlay-06)" horizontal={false} />
+                  <XAxis type="number" tick={{ fill: "var(--c-slate-500)", fontSize: 11 }} axisLine={false} tickLine={false} />
+                  <YAxis type="category" dataKey="name" tick={{ fill: "var(--c-slate-400)", fontSize: 11 }} axisLine={false} tickLine={false} width={130} />
+                  <Tooltip contentStyle={{ background: "var(--surface)", border: "1px solid var(--overlay-10)", borderRadius: 8, fontSize: 12 }} />
+                  <Bar dataKey="value" fill="var(--c-violet-500)" radius={[0,4,4,0]} name="WIP Issues" />
                 </BarChart>
               </ResponsiveContainer>
             </div>
@@ -1140,15 +1141,15 @@ function InsightsTab({ issues, subTab, setSubTab }: {
 
           {/* Cycle Time by Project */}
           {cycleTimeByProject.length > 0 && (
-            <InsightCard title={`Cycle Time by Project — Avg ${avgCycleTimeDays.toFixed(1)} days`} accent="#10b981">
+            <InsightCard title={`Cycle Time by Project — Avg ${avgCycleTimeDays.toFixed(1)} days`} accent="var(--c-emerald-500)">
               <div style={{ width: "100%", height: Math.max(200, cycleTimeByProject.length * 36 + 40) }}>
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={cycleTimeByProject} layout="vertical" margin={{ left: 10, right: 30 }}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.06)" horizontal={false} />
-                    <XAxis type="number" tick={{ fill: "#64748b", fontSize: 11 }} axisLine={false} tickLine={false} unit="d" />
-                    <YAxis type="category" dataKey="name" tick={{ fill: "#94a3b8", fontSize: 11 }} axisLine={false} tickLine={false} width={130} />
-                    <Tooltip formatter={(v: unknown) => [`${v} days`, "Avg Cycle Time"]} contentStyle={{ background: "#1e293b", border: "1px solid rgba(255,255,255,0.1)", borderRadius: 8, fontSize: 12 }} />
-                    <Bar dataKey="avg" fill="#10b981" radius={[0,4,4,0]} name="Avg days" />
+                    <CartesianGrid strokeDasharray="3 3" stroke="var(--overlay-06)" horizontal={false} />
+                    <XAxis type="number" tick={{ fill: "var(--c-slate-500)", fontSize: 11 }} axisLine={false} tickLine={false} unit="d" />
+                    <YAxis type="category" dataKey="name" tick={{ fill: "var(--c-slate-400)", fontSize: 11 }} axisLine={false} tickLine={false} width={130} />
+                    <Tooltip formatter={(v: unknown) => [`${v} days`, "Avg Cycle Time"]} contentStyle={{ background: "var(--surface)", border: "1px solid var(--overlay-10)", borderRadius: 8, fontSize: 12 }} />
+                    <Bar dataKey="avg" fill="var(--c-emerald-500)" radius={[0,4,4,0]} name="Avg days" />
                   </BarChart>
                 </ResponsiveContainer>
               </div>
@@ -1156,9 +1157,9 @@ function InsightsTab({ issues, subTab, setSubTab }: {
           )}
 
           {/* Stale Issues */}
-          <InsightCard title={`Stale Issues — No Updates in 5+ Days (${staleIssues.length})`} accent="#f59e0b">
+          <InsightCard title={`Stale Issues — No Updates in 5+ Days (${staleIssues.length})`} accent="var(--c-amber-500)">
             {staleIssues.length === 0
-              ? <span style={{ color: "#22c55e", fontSize: "0.85rem" }}>✓ No stale issues — great job keeping things moving!</span>
+              ? <span style={{ color: "var(--c-green-500)", fontSize: "0.85rem" }}>✓ No stale issues — great job keeping things moving!</span>
               : <div style={{ overflowX: "auto" }}>
                   <table style={tblStyle}><thead><tr>
                     <th style={thS}>Issue</th>
@@ -1170,10 +1171,10 @@ function InsightsTab({ issues, subTab, setSubTab }: {
                     {staleIssues.slice(0, 20).map(i => (
                       <tr key={i.id} style={rowStyle} onMouseEnter={e=>(e.currentTarget.style.background="rgba(245,158,11,0.04)")} onMouseLeave={e=>(e.currentTarget.style.background="transparent")}>
                         <td style={{ ...tdS, maxWidth: 260 }}>
-                          <a href={issueUrl(i)} target="_blank" rel="noopener noreferrer" style={{ color: "#93c5fd", textDecoration: "none", fontWeight: 500 }}>{i.project_identifier}-{i.sequence_id} {i.name}</a>
+                          <a href={issueUrl(i)} target="_blank" rel="noopener noreferrer" style={{ color: "var(--c-blue-300)", textDecoration: "none", fontWeight: 500 }}>{i.project_identifier}-{i.sequence_id} {i.name}</a>
                         </td>
                         <td style={{ ...tdS, textAlign: "right" }}>
-                          <span style={{ color: "#f59e0b", fontWeight: 700 }}>{staleDays(i)}d</span>
+                          <span style={{ color: "var(--c-amber-500)", fontWeight: 700 }}>{staleDays(i)}d</span>
                         </td>
                         <td style={tdS}><span style={{ display: "flex", alignItems: "center", gap: 5 }}><span style={{ width: 7, height: 7, borderRadius: "50%", background: i.state_color }} />{i.state_name}</span></td>
                         <td style={{ ...tdS, color: "var(--text-secondary)" }}>{i.assignees[0] ?? "—"}</td>
@@ -1194,26 +1195,26 @@ function InsightsTab({ issues, subTab, setSubTab }: {
             <span style={{ color: "var(--text-secondary)", fontSize: "0.82rem" }}>
               AI-generated snapshot based on current issue data · {new Date().toLocaleDateString("en-IN", { day: "2-digit", month: "long", year: "numeric" })}
             </span>
-            <button onClick={fetchAI} disabled={aiLoading} style={{ padding: "6px 16px", background: "rgba(59,130,246,0.1)", border: "1px solid rgba(59,130,246,0.25)", borderRadius: 8, color: "#60a5fa", fontSize: "0.78rem", fontWeight: 600, cursor: aiLoading ? "not-allowed" : "pointer", opacity: aiLoading ? 0.6 : 1 }}>
+            <button onClick={fetchAI} disabled={aiLoading} style={{ padding: "6px 16px", background: "rgba(59,130,246,0.1)", border: "1px solid rgba(59,130,246,0.25)", borderRadius: 8, color: "var(--c-blue-400)", fontSize: "0.78rem", fontWeight: 600, cursor: aiLoading ? "not-allowed" : "pointer", opacity: aiLoading ? 0.6 : 1 }}>
               {aiLoading ? "⟳ Generating…" : "↻ Refresh"}
             </button>
           </div>
 
-          {aiError && <div style={{ color: "#f87171", fontSize: "0.82rem", padding: "10px 14px", background: "rgba(239,68,68,0.08)", borderRadius: 8 }}>Error: {aiError}</div>}
+          {aiError && <div style={{ color: "var(--c-red-400)", fontSize: "0.82rem", padding: "10px 14px", background: "rgba(239,68,68,0.08)", borderRadius: 8 }}>Error: {aiError}</div>}
 
           <div style={{ display: "flex", gap: "1rem", flexWrap: "wrap" }}>
-            <AIInsightCard icon="✅" title="What's On Track" items={(aiData?.onTrack as string[]) ?? []} color="#22c55e" loading={aiLoading} />
-            <AIInsightCard icon="🚧" title="Blockers" items={(aiData?.blockers as string[]) ?? []} color="#ef4444" loading={aiLoading} />
-            <AIInsightCard icon="💡" title="Where Improvements Needed" items={(aiData?.improvements as string[]) ?? []} color="#f59e0b" loading={aiLoading} />
+            <AIInsightCard icon="✅" title="What's On Track" items={(aiData?.onTrack as string[]) ?? []} color="var(--c-green-500)" loading={aiLoading} />
+            <AIInsightCard icon="🚧" title="Blockers" items={(aiData?.blockers as string[]) ?? []} color="var(--c-red-500)" loading={aiLoading} />
+            <AIInsightCard icon="💡" title="Where Improvements Needed" items={(aiData?.improvements as string[]) ?? []} color="var(--c-amber-500)" loading={aiLoading} />
           </div>
 
           {/* Quick metrics row */}
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(170px, 1fr))", gap: "1rem" }}>
-            <MetricTile label="Avg Cycle Time" value={`${avgCycleTimeDays.toFixed(1)}d`} sub="from created to done" color="#10b981" />
-            <MetricTile label="WIP Count" value={wipIssues.length} sub={wipIssues.length > 30 ? "⚠ High WIP" : "Within range"} color="#8b5cf6" />
-            <MetricTile label="Stale Issues" value={staleIssues.length} sub="5+ days unchanged" color="#f59e0b" />
-            <MetricTile label="This Week Created" value={createdThisWeek.length} sub={`${completedThisWeek.length} resolved`} color="#3b82f6" />
-            <MetricTile label="Bugs This Week" value={bugsThisWeek} sub={`${bugsResolved} resolved`} color="#ef4444" />
+            <MetricTile label="Avg Cycle Time" value={`${avgCycleTimeDays.toFixed(1)}d`} sub="from created to done" color="var(--c-emerald-500)" />
+            <MetricTile label="WIP Count" value={wipIssues.length} sub={wipIssues.length > 30 ? "⚠ High WIP" : "Within range"} color="var(--c-violet-500)" />
+            <MetricTile label="Stale Issues" value={staleIssues.length} sub="5+ days unchanged" color="var(--c-amber-500)" />
+            <MetricTile label="This Week Created" value={createdThisWeek.length} sub={`${completedThisWeek.length} resolved`} color="var(--c-blue-500)" />
+            <MetricTile label="Bugs This Week" value={bugsThisWeek} sub={`${bugsResolved} resolved`} color="var(--c-red-500)" />
           </div>
         </div>
       )}
@@ -1225,33 +1226,33 @@ function InsightsTab({ issues, subTab, setSubTab }: {
             <span style={{ color: "var(--text-secondary)", fontSize: "0.82rem" }}>
               Week ending {new Date().toLocaleDateString("en-IN", { day: "2-digit", month: "long", year: "numeric" })}
             </span>
-            <button onClick={fetchAI} disabled={aiLoading} style={{ padding: "6px 16px", background: "rgba(59,130,246,0.1)", border: "1px solid rgba(59,130,246,0.25)", borderRadius: 8, color: "#60a5fa", fontSize: "0.78rem", fontWeight: 600, cursor: aiLoading ? "not-allowed" : "pointer", opacity: aiLoading ? 0.6 : 1 }}>
+            <button onClick={fetchAI} disabled={aiLoading} style={{ padding: "6px 16px", background: "rgba(59,130,246,0.1)", border: "1px solid rgba(59,130,246,0.25)", borderRadius: 8, color: "var(--c-blue-400)", fontSize: "0.78rem", fontWeight: 600, cursor: aiLoading ? "not-allowed" : "pointer", opacity: aiLoading ? 0.6 : 1 }}>
               {aiLoading ? "⟳ Generating…" : "↻ Refresh"}
             </button>
           </div>
 
           {/* 1. Executive Summary */}
-          <InsightCard title="1 · Executive Summary" accent="#60a5fa">
+          <InsightCard title="1 · Executive Summary" accent="var(--c-blue-400)">
             <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
               {/* RAG */}
               <div style={{ display: "flex", alignItems: "center", gap: 14, flexWrap: "wrap" }}>
                 <span style={{ fontSize: "0.82rem", color: "var(--text-secondary)", fontWeight: 600 }}>Overall Status:</span>
                 {aiLoading
-                  ? <div style={{ height: 32, width: 120, background: "rgba(255,255,255,0.06)", borderRadius: 9999, animation: "pulse 1.5s ease-in-out infinite" }} />
+                  ? <div style={{ height: 32, width: 120, background: "var(--overlay-06)", borderRadius: 9999, animation: "pulse 1.5s ease-in-out infinite" }} />
                   : <RAGBadge rag={(aiData?.rag as string) ?? "amber"} label={(aiData?.ragLabel as string) ?? "Calculating…"} />}
               </div>
               {/* Key achievement */}
-              <div style={{ background: "rgba(255,255,255,0.03)", borderRadius: 10, padding: "12px 14px" }}>
-                <div style={{ fontSize: "0.72rem", color: "#60a5fa", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.05em", marginBottom: 6 }}>🏆 Key Achievement</div>
+              <div style={{ background: "var(--overlay-03)", borderRadius: 10, padding: "12px 14px" }}>
+                <div style={{ fontSize: "0.72rem", color: "var(--c-blue-400)", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.05em", marginBottom: 6 }}>🏆 Key Achievement</div>
                 {aiLoading
-                  ? <div style={{ height: 14, background: "rgba(255,255,255,0.06)", borderRadius: 7, width: "80%", animation: "pulse 1.5s ease-in-out infinite" }} />
+                  ? <div style={{ height: 14, background: "var(--overlay-06)", borderRadius: 7, width: "80%", animation: "pulse 1.5s ease-in-out infinite" }} />
                   : <p style={{ margin: 0, fontSize: "0.88rem", color: "var(--text-primary)", lineHeight: 1.6 }}>{(aiData?.keyAchievement as string) ?? "—"}</p>}
               </div>
               {/* Top 3 risks */}
               <div style={{ background: "rgba(239,68,68,0.05)", border: "1px solid rgba(239,68,68,0.15)", borderRadius: 10, padding: "12px 14px" }}>
-                <div style={{ fontSize: "0.72rem", color: "#ef4444", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.05em", marginBottom: 8 }}>🔴 Top 3 Risks / Blockers</div>
+                <div style={{ fontSize: "0.72rem", color: "var(--c-red-500)", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.05em", marginBottom: 8 }}>🔴 Top 3 Risks / Blockers</div>
                 {aiLoading
-                  ? [1,2,3].map(n => <div key={n} style={{ height: 13, background: "rgba(255,255,255,0.06)", borderRadius: 7, width: `${50+n*12}%`, marginBottom: 6, animation: "pulse 1.5s ease-in-out infinite" }} />)
+                  ? [1,2,3].map(n => <div key={n} style={{ height: 13, background: "var(--overlay-06)", borderRadius: 7, width: `${50+n*12}%`, marginBottom: 6, animation: "pulse 1.5s ease-in-out infinite" }} />)
                   : <ol style={{ margin: 0, paddingLeft: 18, display: "flex", flexDirection: "column", gap: 6 }}>
                       {((aiData?.topRisks as string[]) ?? []).map((r, i) => <li key={i} style={{ fontSize: "0.83rem", color: "var(--text-secondary)", lineHeight: 1.5 }}>{r}</li>)}
                     </ol>}
@@ -1260,54 +1261,54 @@ function InsightsTab({ issues, subTab, setSubTab }: {
           </InsightCard>
 
           {/* 2. Core Automation Metrics */}
-          <InsightCard title="2 · Core Automation Metrics" accent="#10b981">
+          <InsightCard title="2 · Core Automation Metrics" accent="var(--c-emerald-500)">
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(200px, 1fr))", gap: "1rem", marginBottom: 16 }}>
-              <MetricTile label="Created This Week" value={createdThisWeek.length} sub={`${completedThisWeek.length} resolved`} color="#3b82f6" />
-              <MetricTile label="Resolution Rate" value={createdThisWeek.length > 0 ? `${((completedThisWeek.length / createdThisWeek.length)*100).toFixed(0)}%` : "N/A"} sub={createdThisWeek.length > 0 && completedThisWeek.length >= createdThisWeek.length ? "✓ Keeping pace" : "⚠ Falling behind"} color="#10b981" />
-              <MetricTile label="Time Saved (est.)" value={`~${Math.round(completedThisWeek.length * 0.5)}h`} sub="via automated tracking" color="#8b5cf6" />
+              <MetricTile label="Created This Week" value={createdThisWeek.length} sub={`${completedThisWeek.length} resolved`} color="var(--c-blue-500)" />
+              <MetricTile label="Resolution Rate" value={createdThisWeek.length > 0 ? `${((completedThisWeek.length / createdThisWeek.length)*100).toFixed(0)}%` : "N/A"} sub={createdThisWeek.length > 0 && completedThisWeek.length >= createdThisWeek.length ? "✓ Keeping pace" : "⚠ Falling behind"} color="var(--c-emerald-500)" />
+              <MetricTile label="Time Saved (est.)" value={`~${Math.round(completedThisWeek.length * 0.5)}h`} sub="via automated tracking" color="var(--c-violet-500)" />
             </div>
             {/* Mini created vs resolved chart */}
             <div style={{ width: "100%", height: 200 }}>
               <ResponsiveContainer width="100%" height="100%">
                 <AreaChart data={createdVsResolvedData} margin={{ top: 5, right: 10, left: 0, bottom: 0 }}>
                   <defs>
-                    <linearGradient id="gCreated"  x1="0" y1="0" x2="0" y2="1"><stop offset="5%"  stopColor="#3b82f6" stopOpacity={0.3}/><stop offset="95%" stopColor="#3b82f6" stopOpacity={0}/></linearGradient>
-                    <linearGradient id="gResolved" x1="0" y1="0" x2="0" y2="1"><stop offset="5%"  stopColor="#22c55e" stopOpacity={0.3}/><stop offset="95%" stopColor="#22c55e" stopOpacity={0}/></linearGradient>
+                    <linearGradient id="gCreated"  x1="0" y1="0" x2="0" y2="1"><stop offset="5%"  stopColor="var(--c-blue-500)" stopOpacity={0.3}/><stop offset="95%" stopColor="var(--c-blue-500)" stopOpacity={0}/></linearGradient>
+                    <linearGradient id="gResolved" x1="0" y1="0" x2="0" y2="1"><stop offset="5%"  stopColor="var(--c-green-500)" stopOpacity={0.3}/><stop offset="95%" stopColor="var(--c-green-500)" stopOpacity={0}/></linearGradient>
                   </defs>
-                  <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" />
-                  <XAxis dataKey="week" tick={{ fill: "#64748b", fontSize: 10 }} axisLine={false} tickLine={false} />
-                  <YAxis tick={{ fill: "#64748b", fontSize: 10 }} axisLine={false} tickLine={false} />
-                  <Tooltip contentStyle={{ background: "#1e293b", border: "1px solid rgba(255,255,255,0.1)", borderRadius: 8, fontSize: 12 }} />
-                  <Area type="monotone" dataKey="Created"  stroke="#3b82f6" fill="url(#gCreated)"  strokeWidth={2} />
-                  <Area type="monotone" dataKey="Resolved" stroke="#22c55e" fill="url(#gResolved)" strokeWidth={2} />
+                  <CartesianGrid strokeDasharray="3 3" stroke="var(--overlay-05)" />
+                  <XAxis dataKey="week" tick={{ fill: "var(--c-slate-500)", fontSize: 10 }} axisLine={false} tickLine={false} />
+                  <YAxis tick={{ fill: "var(--c-slate-500)", fontSize: 10 }} axisLine={false} tickLine={false} />
+                  <Tooltip contentStyle={{ background: "var(--surface)", border: "1px solid var(--overlay-10)", borderRadius: 8, fontSize: 12 }} />
+                  <Area type="monotone" dataKey="Created"  stroke="var(--c-blue-500)" fill="url(#gCreated)"  strokeWidth={2} />
+                  <Area type="monotone" dataKey="Resolved" stroke="var(--c-green-500)" fill="url(#gResolved)" strokeWidth={2} />
                 </AreaChart>
               </ResponsiveContainer>
             </div>
           </InsightCard>
 
           {/* 3. Workflow Performance */}
-          <InsightCard title="3 · Workflow Performance (Flow Analysis)" accent="#a78bfa">
+          <InsightCard title="3 · Workflow Performance (Flow Analysis)" accent="var(--c-violet-400)">
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(200px, 1fr))", gap: "1rem" }}>
-              <MetricTile label="Cycle Time" value={`${avgCycleTimeDays.toFixed(1)}d`} sub="avg In Progress → Done" color="#10b981" />
-              <MetricTile label="Work In Progress" value={wipIssues.length} sub={wipIssues.length > 30 ? "High — potential bottleneck" : "Healthy WIP level"} color={wipIssues.length > 30 ? "#ef4444" : "#8b5cf6"} />
-              <MetricTile label="Stale Tickets" value={staleIssues.length} sub={`${issues.length > 0 ? ((staleIssues.length/issues.length)*100).toFixed(0) : 0}% of all issues`} color={staleIssues.length > 20 ? "#ef4444" : "#f59e0b"} />
+              <MetricTile label="Cycle Time" value={`${avgCycleTimeDays.toFixed(1)}d`} sub="avg In Progress → Done" color="var(--c-emerald-500)" />
+              <MetricTile label="Work In Progress" value={wipIssues.length} sub={wipIssues.length > 30 ? "High — potential bottleneck" : "Healthy WIP level"} color={wipIssues.length > 30 ? "var(--c-red-500)" : "var(--c-violet-500)"} />
+              <MetricTile label="Stale Tickets" value={staleIssues.length} sub={`${issues.length > 0 ? ((staleIssues.length/issues.length)*100).toFixed(0) : 0}% of all issues`} color={staleIssues.length > 20 ? "var(--c-red-500)" : "var(--c-amber-500)"} />
             </div>
           </InsightCard>
 
           {/* 4. Task Breakdown */}
-          <InsightCard title="4 · Task Breakdown" accent="#f59e0b">
+          <InsightCard title="4 · Task Breakdown" accent="var(--c-amber-500)">
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "1.5rem" }}>
               {/* Accomplished */}
               <div>
-                <div style={{ fontSize: "0.75rem", color: "#22c55e", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.05em", marginBottom: 10 }}>✅ Accomplished This Week</div>
+                <div style={{ fontSize: "0.75rem", color: "var(--c-green-500)", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.05em", marginBottom: 10 }}>✅ Accomplished This Week</div>
                 {completedThisWeek.length === 0
                   ? <span style={{ color: "var(--text-secondary)", fontSize: "0.82rem" }}>No completions this week</span>
                   : <ul style={{ margin: 0, padding: 0, listStyle: "none", display: "flex", flexDirection: "column", gap: 7 }}>
                       {completedThisWeek.slice(0, 8).map(i => (
                         <li key={i.id} style={{ display: "flex", gap: 7, fontSize: "0.8rem" }}>
-                          <span style={{ color: "#22c55e", flexShrink: 0 }}>✓</span>
+                          <span style={{ color: "var(--c-green-500)", flexShrink: 0 }}>✓</span>
                           <a href={issueUrl(i)} target="_blank" rel="noopener noreferrer" style={{ color: "var(--text-secondary)", textDecoration: "none", lineHeight: 1.4 }}
-                            onMouseEnter={e=>(e.currentTarget.style.color="#93c5fd")} onMouseLeave={e=>(e.currentTarget.style.color="var(--text-secondary)")}>
+                            onMouseEnter={e=>(e.currentTarget.style.color="var(--c-blue-300)")} onMouseLeave={e=>(e.currentTarget.style.color="var(--text-secondary)")}>
                             <strong>{i.project_identifier}-{i.sequence_id}</strong> {i.name}
                           </a>
                         </li>
@@ -1317,7 +1318,7 @@ function InsightsTab({ issues, subTab, setSubTab }: {
               </div>
               {/* Upcoming */}
               <div>
-                <div style={{ fontSize: "0.75rem", color: "#f59e0b", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.05em", marginBottom: 10 }}>📅 Upcoming Priorities (Next 7 Days)</div>
+                <div style={{ fontSize: "0.75rem", color: "var(--c-amber-500)", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.05em", marginBottom: 10 }}>📅 Upcoming Priorities (Next 7 Days)</div>
                 {(() => {
                   const nextWeek = new Date(today.getTime() + 7*86400000);
                   const upcoming = issues.filter(i => !isDone(i) && i.due_date && new Date(i.due_date) >= today && new Date(i.due_date) <= nextWeek).sort((a,b) => (a.due_date ?? "").localeCompare(b.due_date ?? "")).slice(0, 8);
@@ -1326,9 +1327,9 @@ function InsightsTab({ issues, subTab, setSubTab }: {
                     : <ul style={{ margin: 0, padding: 0, listStyle: "none", display: "flex", flexDirection: "column", gap: 7 }}>
                         {upcoming.map(i => (
                           <li key={i.id} style={{ display: "flex", gap: 7, fontSize: "0.8rem", alignItems: "flex-start" }}>
-                            <span style={{ color: "#f59e0b", flexShrink: 0, fontSize: "0.7rem", marginTop: 2 }}>{fmt(i.due_date)}</span>
+                            <span style={{ color: "var(--c-amber-500)", flexShrink: 0, fontSize: "0.7rem", marginTop: 2 }}>{fmt(i.due_date)}</span>
                             <a href={issueUrl(i)} target="_blank" rel="noopener noreferrer" style={{ color: "var(--text-secondary)", textDecoration: "none", lineHeight: 1.4 }}
-                              onMouseEnter={e=>(e.currentTarget.style.color="#93c5fd")} onMouseLeave={e=>(e.currentTarget.style.color="var(--text-secondary)")}>
+                              onMouseEnter={e=>(e.currentTarget.style.color="var(--c-blue-300)")} onMouseLeave={e=>(e.currentTarget.style.color="var(--text-secondary)")}>
                               <strong>{i.project_identifier}-{i.sequence_id}</strong> {i.name}
                             </a>
                           </li>
@@ -1340,14 +1341,14 @@ function InsightsTab({ issues, subTab, setSubTab }: {
 
             {/* Bugs moment */}
             <div style={{ marginTop: 16, background: "rgba(239,68,68,0.06)", border: "1px solid rgba(239,68,68,0.15)", borderRadius: 10, padding: "12px 14px" }}>
-              <div style={{ fontSize: "0.72rem", color: "#ef4444", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.05em", marginBottom: 6 }}>🐛 Bugs Moment</div>
+              <div style={{ fontSize: "0.72rem", color: "var(--c-red-500)", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.05em", marginBottom: 6 }}>🐛 Bugs Moment</div>
               <div style={{ display: "flex", gap: 20, flexWrap: "wrap", marginBottom: 8 }}>
-                <MetricTile label="Bugs This Week" value={bugsThisWeek} sub="newly reported" color="#ef4444" />
-                <MetricTile label="Bugs Resolved" value={bugsResolved} sub="this week" color="#22c55e" />
-                <MetricTile label="Total Open Bugs" value={bugIssues.filter(isOpen).length} sub="all time" color="#f97316" />
+                <MetricTile label="Bugs This Week" value={bugsThisWeek} sub="newly reported" color="var(--c-red-500)" />
+                <MetricTile label="Bugs Resolved" value={bugsResolved} sub="this week" color="var(--c-green-500)" />
+                <MetricTile label="Total Open Bugs" value={bugIssues.filter(isOpen).length} sub="all time" color="var(--c-orange-500)" />
               </div>
               {aiLoading
-                ? <div style={{ height: 13, background: "rgba(255,255,255,0.06)", borderRadius: 7, width: "60%", animation: "pulse 1.5s ease-in-out infinite" }} />
+                ? <div style={{ height: 13, background: "var(--overlay-06)", borderRadius: 7, width: "60%", animation: "pulse 1.5s ease-in-out infinite" }} />
                 : <p style={{ margin: 0, fontSize: "0.83rem", color: "var(--text-secondary)" }}>{(aiData?.bugsMoment as string) ?? `${bugsThisWeek} bugs reported, ${bugsResolved} resolved this week.`}</p>}
             </div>
           </InsightCard>
@@ -1383,11 +1384,11 @@ function AnomalyTab({ issues }: { issues: Issue[] }) {
   return (
     <div>
       <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: "1.25rem" }}>
-        <button onClick={() => setActiveAnomaly("all")} style={{ padding: "6px 14px", borderRadius: 9999, border: `1px solid ${activeAnomaly === "all" ? "#3b82f6" : "var(--border-glass)"}`, background: activeAnomaly === "all" ? "rgba(59,130,246,0.15)" : "transparent", color: activeAnomaly === "all" ? "#60a5fa" : "var(--text-secondary)", fontSize: "0.82rem", fontWeight: 600, cursor: "pointer" }}>
+        <button onClick={() => setActiveAnomaly("all")} style={{ padding: "6px 14px", borderRadius: 9999, border: `1px solid ${activeAnomaly === "all" ? "var(--c-blue-500)" : "var(--border-glass)"}`, background: activeAnomaly === "all" ? "rgba(59,130,246,0.15)" : "transparent", color: activeAnomaly === "all" ? "var(--c-blue-400)" : "var(--text-secondary)", fontSize: "0.82rem", fontWeight: 600, cursor: "pointer" }}>
           All anomalies ({issuesWithAnomalies.length})
         </button>
         {ANOMALY_TYPES.map(a => (
-          <button key={a.key} onClick={() => setActiveAnomaly(a.key)} style={{ padding: "6px 14px", borderRadius: 9999, border: `1px solid ${activeAnomaly === a.key ? a.color : "var(--border-glass)"}`, background: activeAnomaly === a.key ? `${a.color}22` : "transparent", color: activeAnomaly === a.key ? a.color : "var(--text-secondary)", fontSize: "0.82rem", fontWeight: 600, cursor: "pointer" }}>
+          <button key={a.key} onClick={() => setActiveAnomaly(a.key)} style={{ padding: "6px 14px", borderRadius: 9999, border: `1px solid ${activeAnomaly === a.key ? a.color : "var(--border-glass)"}`, background: activeAnomaly === a.key ? `color-mix(in srgb, ${a.color} 13%, transparent)` : "transparent", color: activeAnomaly === a.key ? a.color : "var(--text-secondary)", fontSize: "0.82rem", fontWeight: 600, cursor: "pointer" }}>
             {a.label} ({anomalyCounts[a.key]})
           </button>
         ))}
@@ -1400,7 +1401,7 @@ function AnomalyTab({ issues }: { issues: Issue[] }) {
             <div style={{ overflowX: "auto" }}>
               <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.85rem" }}>
                 <thead>
-                  <tr style={{ borderBottom: "1px solid var(--border-glass)", background: "rgba(15,23,42,0.4)" }}>
+                  <tr style={{ borderBottom: "1px solid var(--border-glass)", background: "var(--inset-40)" }}>
                     <th style={th}>Issue</th>
                     <th style={th}>Anomalies</th>
                     <th style={th}>State</th>
@@ -1418,7 +1419,7 @@ function AnomalyTab({ issues }: { issues: Issue[] }) {
                     const pm = PRIORITY_META[issue.priority] ?? PRIORITY_META.none;
                     return (
                       <tr key={issue.id}
-                        style={{ borderBottom: idx < filtered.length - 1 ? "1px solid rgba(255,255,255,0.04)" : "none" }}
+                        style={{ borderBottom: idx < filtered.length - 1 ? "1px solid var(--overlay-04)" : "none" }}
                         onMouseEnter={e => (e.currentTarget.style.background = "rgba(239,68,68,0.04)")}
                         onMouseLeave={e => (e.currentTarget.style.background = "transparent")}
                       >
@@ -1426,13 +1427,13 @@ function AnomalyTab({ issues }: { issues: Issue[] }) {
                           <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
                             <a href={issueUrl(issue)} target="_blank" rel="noopener noreferrer"
                               style={{ color: "var(--text-secondary)", fontSize: "0.72rem", fontWeight: 600, textDecoration: "none" }}
-                              onMouseEnter={e => (e.currentTarget.style.color = "#60a5fa")}
+                              onMouseEnter={e => (e.currentTarget.style.color = "var(--c-blue-400)")}
                               onMouseLeave={e => (e.currentTarget.style.color = "var(--text-secondary)")}>
                               {issue.project_identifier}-{issue.sequence_id}
                             </a>
                             <a href={issueUrl(issue)} target="_blank" rel="noopener noreferrer"
                               style={{ fontWeight: 500, lineHeight: 1.4, color: "inherit", textDecoration: "none" }}
-                              onMouseEnter={e => (e.currentTarget.style.color = "#93c5fd")}
+                              onMouseEnter={e => (e.currentTarget.style.color = "var(--c-blue-300)")}
                               onMouseLeave={e => (e.currentTarget.style.color = "inherit")}>
                               {issue.name}
                             </a>
@@ -1442,7 +1443,7 @@ function AnomalyTab({ issues }: { issues: Issue[] }) {
                           <div style={{ display: "flex", flexWrap: "wrap", gap: 4 }}>
                             {issue.anomalies.map(key => {
                               const a = ANOMALY_TYPES.find(t => t.key === key)!;
-                              return <Badge key={key} text={a.label} color={a.color} bg={`${a.color}22`} />;
+                              return <Badge key={key} text={a.label} color={a.color} bg={`color-mix(in srgb, ${a.color} 13%, transparent)`} />;
                             })}
                           </div>
                         </td>
@@ -1455,22 +1456,22 @@ function AnomalyTab({ issues }: { issues: Issue[] }) {
                         <td style={{ padding: "10px 14px" }}><Badge text={pm.label} color={pm.color} bg={pm.bg} /></td>
                         <td style={{ padding: "10px 14px", minWidth: 120 }}>
                           {issue.assignees.length === 0
-                            ? <span style={{ color: "#ef4444", fontSize: "0.82rem", fontWeight: 600 }}>Unassigned</span>
+                            ? <span style={{ color: "var(--c-red-500)", fontSize: "0.82rem", fontWeight: 600 }}>Unassigned</span>
                             : <div style={{ display: "flex", flexDirection: "column", gap: 3 }}>{issue.assignees.map(a => <span key={a}>{a}</span>)}</div>}
                         </td>
                         <td style={{ padding: "10px 14px", whiteSpace: "nowrap" }}>
-                          {issue.start_date ? <span style={{ color: "var(--text-secondary)" }}>{fmt(issue.start_date)}</span> : <span style={{ color: "#f97316", fontWeight: 600 }}>Missing</span>}
+                          {issue.start_date ? <span style={{ color: "var(--text-secondary)" }}>{fmt(issue.start_date)}</span> : <span style={{ color: "var(--c-orange-500)", fontWeight: 600 }}>Missing</span>}
                         </td>
                         <td style={{ padding: "10px 14px", whiteSpace: "nowrap" }}>
-                          {issue.due_date ? <span style={{ color: "var(--text-secondary)" }}>{fmt(issue.due_date)}</span> : <span style={{ color: "#ef4444", fontWeight: 600 }}>Missing</span>}
+                          {issue.due_date ? <span style={{ color: "var(--text-secondary)" }}>{fmt(issue.due_date)}</span> : <span style={{ color: "var(--c-red-500)", fontWeight: 600 }}>Missing</span>}
                         </td>
                         <td style={{ padding: "10px 14px" }}>
-                          {issue.cycle ? <Badge text={issue.cycle} color="#a78bfa" bg="rgba(167,139,250,0.12)" /> : <span style={{ color: "#a78bfa", fontWeight: 600 }}>Missing</span>}
+                          {issue.cycle ? <Badge text={issue.cycle} color="var(--c-violet-400)" bg="rgba(167,139,250,0.12)" /> : <span style={{ color: "var(--c-violet-400)", fontWeight: 600 }}>Missing</span>}
                         </td>
                         <td style={{ padding: "10px 14px", maxWidth: 180 }}>
                           {issue.modules.length === 0
-                            ? <span style={{ color: "#34d399", fontWeight: 600 }}>Missing</span>
-                            : <TagCell labels={issue.modules} color="#34d399" bg="rgba(52,211,153,0.1)" />}
+                            ? <span style={{ color: "var(--c-emerald-400)", fontWeight: 600 }}>Missing</span>
+                            : <TagCell labels={issue.modules} color="var(--c-emerald-400)" bg="rgba(52,211,153,0.1)" />}
                         </td>
                         <td style={{ padding: "10px 14px", whiteSpace: "nowrap", color: "var(--text-secondary)" }}>{issue.project_name}</td>
                       </tr>
@@ -1603,42 +1604,45 @@ export default function PlaneDashboard() {
     <main style={{ padding: "2rem", minHeight: "100vh" }}>
       <div style={{ marginBottom: "1.75rem" }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 4 }}>
-          <h1 style={{ fontSize: "1.8rem", fontWeight: 800, background: "linear-gradient(to right, #60a5fa, #c084fc)", WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent", backgroundClip: "text", margin: 0 }}>
+          <h1 style={{ fontSize: "1.8rem", fontWeight: 800, background: "linear-gradient(to right, var(--c-blue-400), var(--c-purple-400))", WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent", backgroundClip: "text", margin: 0 }}>
             Nirmaan
           </h1>
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "flex-end", flexWrap: "wrap", gap: 10 }}>
+          <ThemeToggle />
           {session?.user && (
             <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
               <span style={{ fontSize: "0.8rem", color: "var(--text-secondary)" }}>{session.user.email}</span>
               <button
                 onClick={() => signOut({ callbackUrl: "/login" })}
-                style={{ padding: "5px 12px", background: "rgba(239,68,68,0.1)", border: "1px solid rgba(239,68,68,0.25)", borderRadius: 8, color: "#f87171", fontSize: "0.78rem", fontWeight: 600, cursor: "pointer" }}
+                style={{ padding: "5px 12px", background: "rgba(239,68,68,0.1)", border: "1px solid rgba(239,68,68,0.25)", borderRadius: 8, color: "var(--c-red-400)", fontSize: "0.78rem", fontWeight: 600, cursor: "pointer" }}
               >
                 Sign out
               </button>
             </div>
           )}
+          </div>
         </div>
         <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
           <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: "0.7rem", color: "var(--text-secondary)", textTransform: "uppercase", letterSpacing: "0.05em", fontWeight: 600 }}>
             Workspace
             <select className="view-select" value={view} onChange={e => selectView(e.target.value as ViewKey)}
-              style={{ background: "rgba(15,23,42,0.8)", border: "1px solid var(--border-glass)", color: "var(--text-primary)", padding: "6px 10px", borderRadius: 8, fontSize: "0.82rem", fontFamily: "inherit", cursor: "pointer", colorScheme: "dark", maxWidth: "100%" }}>
+              style={{ background: "var(--inset-80)", border: "1px solid var(--control-border)", color: "var(--text-primary)", padding: "6px 10px", borderRadius: 8, fontSize: "0.82rem", fontFamily: "inherit", cursor: "pointer", maxWidth: "100%" }}>
               {VIEWS.map(v => <option key={v.key} value={v.key}>{v.label}</option>)}
             </select>
           </label>
           <p style={{ color: "var(--text-secondary)", fontSize: "0.88rem", margin: 0 }}>
             Plane: cr-product &middot; {loading ? "Loading..." : `${scoped.length} total issues`}
-            {enriching && <span style={{ marginLeft: 10, fontSize: "0.78rem", color: "#a78bfa" }}>↻ Loading cycle &amp; module data…</span>}
+            {enriching && <span style={{ marginLeft: 10, fontSize: "0.78rem", color: "var(--c-violet-400)" }}>↻ Loading cycle &amp; module data…</span>}
           </p>
           {lastUpdated && (
-            <span style={{ fontSize: "0.75rem", color: "var(--text-secondary)", opacity: 0.7 }}>
+            <span style={{ fontSize: "0.75rem", color: "var(--text-secondary)" }}>
               Last updated {lastUpdated.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })}
             </span>
           )}
           <button
             onClick={() => loadData(true)}
             disabled={loading || refreshing}
-            style={{ display: "flex", alignItems: "center", gap: 5, padding: "4px 12px", background: "rgba(59,130,246,0.1)", border: "1px solid rgba(59,130,246,0.25)", borderRadius: 8, color: "#60a5fa", fontSize: "0.78rem", fontWeight: 600, cursor: loading || refreshing ? "not-allowed" : "pointer", opacity: loading || refreshing ? 0.5 : 1 }}
+            style={{ display: "flex", alignItems: "center", gap: 5, padding: "4px 12px", background: "rgba(59,130,246,0.1)", border: "1px solid rgba(59,130,246,0.25)", borderRadius: 8, color: "var(--c-blue-400)", fontSize: "0.78rem", fontWeight: 600, cursor: loading || refreshing ? "not-allowed" : "pointer", opacity: loading || refreshing ? 0.5 : 1 }}
           >
             <span style={{ display: "inline-block", animation: refreshing ? "spin 1s linear infinite" : "none" }}>↻</span>
             {refreshing ? "Refreshing…" : "Refresh"}
@@ -1650,9 +1654,9 @@ export default function PlaneDashboard() {
       {/* Tabs */}
       <div style={{ display: "flex", gap: 4, borderBottom: "1px solid var(--border-glass)", marginBottom: "1.5rem" }}>
         {tabs.map(tab => (
-          <button key={tab.key} onClick={() => { if (tab.key !== activeTab) setInsightsSubTab("summary"); setActiveTab(tab.key); }} style={{ padding: "8px 20px", background: "none", border: "none", borderBottom: activeTab === tab.key ? "2px solid #3b82f6" : "2px solid transparent", color: activeTab === tab.key ? "#3b82f6" : "var(--text-secondary)", fontWeight: activeTab === tab.key ? 700 : 400, fontSize: "0.9rem", cursor: "pointer", marginBottom: -1, display: "flex", alignItems: "center", gap: 6 }}>
+          <button key={tab.key} onClick={() => { if (tab.key !== activeTab) setInsightsSubTab("summary"); setActiveTab(tab.key); }} style={{ padding: "8px 20px", background: "none", border: "none", borderBottom: activeTab === tab.key ? "2px solid var(--c-blue-500)" : "2px solid transparent", color: activeTab === tab.key ? "var(--c-blue-500)" : "var(--text-secondary)", fontWeight: activeTab === tab.key ? 700 : 400, fontSize: "0.9rem", cursor: "pointer", marginBottom: -1, display: "flex", alignItems: "center", gap: 6 }}>
             {tab.label}
-            {tab.count !== null && tab.count > 0 && <span style={{ background: activeTab === tab.key ? "rgba(59,130,246,0.2)" : "rgba(255,255,255,0.08)", color: activeTab === tab.key ? "#60a5fa" : "var(--text-secondary)", borderRadius: 9999, padding: "1px 8px", fontSize: "0.72rem", fontWeight: 700 }}>{tab.count}</span>}
+            {tab.count !== null && tab.count > 0 && <span style={{ background: activeTab === tab.key ? "rgba(59,130,246,0.2)" : "var(--overlay-08)", color: activeTab === tab.key ? "var(--c-blue-400)" : "var(--text-secondary)", borderRadius: 9999, padding: "1px 8px", fontSize: "0.72rem", fontWeight: 700 }}>{tab.count}</span>}
           </button>
         ))}
       </div>
@@ -1671,22 +1675,22 @@ export default function PlaneDashboard() {
           <div style={{ display: "flex", flexDirection: "column", gap: 4, minWidth: 130 }}>
             <label style={{ fontSize: "0.7rem", color: "var(--text-secondary)", textTransform: "uppercase", letterSpacing: "0.05em", fontWeight: 600 }}>Created From</label>
             <input type="date" value={fDateFrom} onChange={e => setFDateFrom(e.target.value)}
-              style={{ background: "rgba(15,23,42,0.8)", border: `1px solid ${fDateFrom ? "#3b82f6" : "var(--border-glass)"}`, color: fDateFrom ? "var(--text-primary)" : "var(--text-secondary)", padding: "6px 10px", borderRadius: 8, fontSize: "0.82rem", outline: "none", cursor: "pointer", colorScheme: "dark" }} />
+              style={{ background: "var(--inset-80)", border: `1px solid ${fDateFrom ? "var(--c-blue-500)" : "var(--control-border)"}`, color: fDateFrom ? "var(--text-primary)" : "var(--text-secondary)", padding: "6px 10px", borderRadius: 8, fontSize: "0.82rem", outline: "none", cursor: "pointer" }} />
           </div>
           <div style={{ display: "flex", flexDirection: "column", gap: 4, minWidth: 130 }}>
             <label style={{ fontSize: "0.7rem", color: "var(--text-secondary)", textTransform: "uppercase", letterSpacing: "0.05em", fontWeight: 600 }}>Created To</label>
             <input type="date" value={fDateTo} onChange={e => setFDateTo(e.target.value)}
-              style={{ background: "rgba(15,23,42,0.8)", border: `1px solid ${fDateTo ? "#3b82f6" : "var(--border-glass)"}`, color: fDateTo ? "var(--text-primary)" : "var(--text-secondary)", padding: "6px 10px", borderRadius: 8, fontSize: "0.82rem", outline: "none", cursor: "pointer", colorScheme: "dark" }} />
+              style={{ background: "var(--inset-80)", border: `1px solid ${fDateTo ? "var(--c-blue-500)" : "var(--control-border)"}`, color: fDateTo ? "var(--text-primary)" : "var(--text-secondary)", padding: "6px 10px", borderRadius: 8, fontSize: "0.82rem", outline: "none", cursor: "pointer" }} />
           </div>
           {hasFilters ? (
-            <button onClick={clearFilters} style={{ padding: "6px 14px", background: "rgba(239,68,68,0.12)", border: "1px solid rgba(239,68,68,0.3)", borderRadius: 8, color: "#ef4444", fontSize: "0.8rem", fontWeight: 600, cursor: "pointer", alignSelf: "flex-end" }}>
+            <button onClick={clearFilters} style={{ padding: "6px 14px", background: "rgba(239,68,68,0.12)", border: "1px solid rgba(239,68,68,0.3)", borderRadius: 8, color: "var(--c-red-500)", fontSize: "0.8rem", fontWeight: 600, cursor: "pointer", alignSelf: "flex-end" }}>
               Clear all
             </button>
           ) : null}
         </div>
       )}
 
-      {error && <div style={{ background: "rgba(239,68,68,0.1)", border: "1px solid rgba(239,68,68,0.3)", borderRadius: 10, padding: "1rem 1.5rem", color: "#ef4444", marginBottom: "1rem" }}>Error: {error}</div>}
+      {error && <div style={{ background: "rgba(239,68,68,0.1)", border: "1px solid rgba(239,68,68,0.3)", borderRadius: 10, padding: "1rem 1.5rem", color: "var(--c-red-500)", marginBottom: "1rem" }}>Error: {error}</div>}
       {loading && <div style={{ background: "var(--bg-card)", border: "1px solid var(--border-glass)", borderRadius: 12, padding: "3rem", textAlign: "center", color: "var(--text-secondary)" }}>Loading issues from Plane…</div>}
 
       {/* keyed by view: AI text from one view can never show under another, even if it arrives late */}

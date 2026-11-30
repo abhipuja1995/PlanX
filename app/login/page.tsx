@@ -3,9 +3,9 @@ import { signIn, useSession } from "next-auth/react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState, Suspense } from "react";
 
-const labelStyle: React.CSSProperties = { display: "block", color: "#94a3b8", fontSize: "0.8rem", fontWeight: 600, marginBottom: 6 };
+const labelStyle: React.CSSProperties = { display: "block", color: "var(--c-slate-400)", fontSize: "0.8rem", fontWeight: 600, marginBottom: 6 };
 // 16px text stops phones zooming in on focus.
-const inputStyle: React.CSSProperties = { display: "block", width: "100%", padding: "10px 12px", marginBottom: 16, background: "#0f172a", border: "1px solid rgba(255,255,255,0.18)", borderRadius: 10, color: "#f8fafc", fontSize: "1rem" };
+const inputStyle: React.CSSProperties = { display: "block", width: "100%", padding: "10px 12px", marginBottom: 16, background: "var(--field-bg)", border: "1px solid var(--control-border)", borderRadius: 10, color: "var(--c-slate-50)", fontSize: "1rem" };
 
 function LoginContent() {
   const { status } = useSession();
@@ -54,23 +54,23 @@ function LoginContent() {
     <main style={{
       display: "flex", flexDirection: "column", alignItems: "center",
       justifyContent: "center", minHeight: "100vh", padding: 16,
-      background: "#0f172a", fontFamily: "-apple-system, BlinkMacSystemFont, 'Inter', sans-serif",
+      background: "var(--bg-dark)", fontFamily: "-apple-system, BlinkMacSystemFont, 'Inter', sans-serif",
     }}>
       <div style={{
-        background: "#1e293b", border: "1px solid rgba(255,255,255,0.08)",
+        background: "var(--surface)", border: "1px solid var(--overlay-08)",
         borderRadius: 16, padding: "48px 32px", width: "100%", maxWidth: 400,
-        boxShadow: "0 25px 50px rgba(0,0,0,0.4)", textAlign: "center",
+        boxShadow: "0 25px 50px var(--shadow)", textAlign: "center",
       }}>
         {/* Logo */}
         <div style={{
           fontSize: "2rem", fontWeight: 800,
-          background: "linear-gradient(to right, #60a5fa, #c084fc)",
+          background: "linear-gradient(to right, var(--c-blue-400), var(--c-purple-400))",
           WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent",
           backgroundClip: "text", marginBottom: 8,
         }}>
           Nirmaan
         </div>
-        <p style={{ color: "#94a3b8", fontSize: "0.9rem", margin: "0 0 32px" }}>
+        <p style={{ color: "var(--c-slate-400)", fontSize: "0.9rem", margin: "0 0 32px" }}>
           Issue Tracker · cr-product workspace
         </p>
 
@@ -79,7 +79,7 @@ function LoginContent() {
           <div role="alert" style={{
             background: "rgba(239,68,68,0.1)", border: "1px solid rgba(239,68,68,0.3)",
             borderRadius: 8, padding: "10px 14px", marginBottom: 24,
-            color: "#fca5a5", fontSize: "0.85rem", lineHeight: 1.5,
+            color: "var(--c-red-300)", fontSize: "0.85rem", lineHeight: 1.5,
           }}>
             {errorMessage}
           </div>
@@ -88,7 +88,7 @@ function LoginContent() {
         {/* signIn rejects if the request itself fails (server restarting, network): show the Google message. */}
         <button type="button" onClick={() => signIn("google", { callbackUrl: "/" }).catch(() => window.location.assign("/login?error=OAuthSignin"))}
           style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 10, width: "100%",
-            padding: "12px 20px", background: "#fff", border: "none", borderRadius: 10, fontSize: "0.95rem",
+            padding: "12px 20px", background: "#fff", border: "1px solid var(--control-border)", borderRadius: 10, fontSize: "0.95rem",
             fontWeight: 600, color: "#1e293b", cursor: "pointer" }}>
           <svg aria-hidden="true" width="18" height="18" viewBox="0 0 48 48">
             <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/>
@@ -98,14 +98,14 @@ function LoginContent() {
           </svg>
           Sign in with Google
         </button>
-        <p style={{ marginTop: 10, fontSize: "0.8rem", color: "#94a3b8" }}>
-          Google sign-in is for <strong style={{ color: "#e2e8f0" }}>@credresolve.com</strong> accounts.
+        <p style={{ marginTop: 10, fontSize: "0.8rem", color: "var(--c-slate-400)" }}>
+          Google sign-in is for <strong style={{ color: "var(--c-slate-200)" }}>@credresolve.com</strong> accounts.
         </p>
 
-        <div style={{ display: "flex", alignItems: "center", gap: 12, margin: "24px 0 20px", color: "#94a3b8", fontSize: "0.78rem" }}>
-          <span aria-hidden="true" style={{ flex: 1, height: 1, background: "rgba(255,255,255,0.12)" }} />
+        <div style={{ display: "flex", alignItems: "center", gap: 12, margin: "24px 0 20px", color: "var(--c-slate-400)", fontSize: "0.78rem" }}>
+          <span aria-hidden="true" style={{ flex: 1, height: 1, background: "var(--overlay-12)" }} />
           or use the admin password
-          <span aria-hidden="true" style={{ flex: 1, height: 1, background: "rgba(255,255,255,0.12)" }} />
+          <span aria-hidden="true" style={{ flex: 1, height: 1, background: "var(--overlay-12)" }} />
         </div>
 
         {/* method="post": a submit before the page's script loads must not put the password in the URL */}

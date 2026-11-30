@@ -1,11 +1,55 @@
 :root {
-  --bg-dark: #0f172a;
-  --bg-card: rgba(30, 41, 59, 0.7);
-  --border-glass: rgba(255, 255, 255, 0.1);
-  --text-primary: #f8fafc;
-  --text-secondary: #94a3b8;
-  --accent: #3b82f6;
+  color-scheme: light dark; /* follows the device until the toggle sets data-theme */
+  /* light-dark(light, dark): change a colour here, in one place. */
+  --bg-dark: light-dark(#f1f5f9, #0f172a);
+  --bg-card: light-dark(#ffffff, rgba(30,41,59,0.7));
+  --surface: light-dark(#ffffff, #1e293b);
+  --field-bg: light-dark(#ffffff, #0f172a);
+  --border-glass: light-dark(rgba(15,23,42,0.14), rgba(255,255,255,0.1));
+  --control-border: light-dark(#74849b, #64748b);
+  --text-primary: light-dark(#0f172a, #f8fafc);
+  --text-secondary: light-dark(#475569, #94a3b8);
+  --accent: light-dark(#2563eb, #3b82f6);
+  --c-amber-400: light-dark(#92400e, #fbbf24);
+  --c-amber-500: light-dark(#a14f06, #f59e0b);
+  --c-blue-300: light-dark(#1e40af, #93c5fd);
+  --c-blue-400: light-dark(#1d4ed8, #60a5fa);
+  --c-blue-500: light-dark(#2563eb, #60a5fa);
+  --c-cyan-500: light-dark(#155e75, #06b6d4);
+  --c-emerald-300: light-dark(#065f46, #6ee7b7);
+  --c-emerald-400: light-dark(#046c4e, #34d399);
+  --c-emerald-500: light-dark(#046c4e, #10b981);
+  --c-green-500: light-dark(#136f35, #22c55e);
+  --c-lime-500: light-dark(#3f6212, #84cc16);
+  --c-orange-500: light-dark(#b93a0b, #f97316);
+  --c-pink-500: light-dark(#be185d, #ec4899);
+  --c-purple-400: light-dark(#7e22ce, #c084fc);
+  --c-red-300: light-dark(#991b1b, #fca5a5);
+  --c-red-400: light-dark(#b91c1c, #f87171);
+  --c-red-500: light-dark(#b91c1c, #f87171);
+  --c-sky-400: light-dark(#075985, #38bdf8);
+  --c-slate-200: light-dark(#1e293b, #e2e8f0);
+  --c-slate-400: light-dark(#475569, #94a3b8);
+  --c-slate-50: light-dark(#0f172a, #f8fafc);
+  --c-slate-500: light-dark(#526175, #92a0b5);
+  --c-violet-300: light-dark(#5b21b6, #c4b5fd);
+  --c-violet-400: light-dark(#6d28d9, #a78bfa);
+  --c-violet-500: light-dark(#6d28d9, #a78bfa);
+  --c-yellow-500: light-dark(#854d0e, #eab308);
+  --inset-30: light-dark(rgba(15,23,42,0.03), rgba(15,23,42,0.3));
+  --inset-40: light-dark(rgba(15,23,42,0.04), rgba(15,23,42,0.4));
+  --inset-80: light-dark(#ffffff, rgba(15,23,42,0.8));
+  --overlay-03: light-dark(rgba(15,23,42,0.045), rgba(255,255,255,0.03));
+  --overlay-04: light-dark(rgba(15,23,42,0.06), rgba(255,255,255,0.04));
+  --overlay-05: light-dark(rgba(15,23,42,0.075), rgba(255,255,255,0.05));
+  --overlay-06: light-dark(rgba(15,23,42,0.09), rgba(255,255,255,0.06));
+  --overlay-08: light-dark(rgba(15,23,42,0.12), rgba(255,255,255,0.08));
+  --overlay-10: light-dark(rgba(15,23,42,0.15), rgba(255,255,255,0.1));
+  --overlay-12: light-dark(rgba(15,23,42,0.18), rgba(255,255,255,0.12));
+  --shadow: light-dark(rgba(15,23,42,0.16), rgba(0,0,0,0.45));
 }
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
 
@@ -20,3 +64,8 @@ body {
 }
 
 .view-select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.theme-toggle { display: inline-flex; border: 1px solid var(--control-border); border-radius: 8px; overflow: hidden; }
+.theme-toggle button { padding: 5px 12px; border: 0; background: transparent; color: var(--text-secondary); font-family: inherit; font-size: 0.78rem; font-weight: 600; cursor: pointer; }
+.theme-toggle button[aria-pressed="true"] { background: var(--text-primary); color: var(--bg-dark); }
+.theme-toggle button:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; }

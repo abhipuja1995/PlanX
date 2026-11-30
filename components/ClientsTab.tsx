@@ -1,5 +1,5 @@
 "use client";
-// The Clients tab of the Sales & Client Service view (specs/features/client-funnel).
+// Insights > Clients in the Sales & Client Service view (specs/features/client-funnel).
 import { useMemo, useState } from "react";
 import { buildClientView, type ClientIssue, type ClientSummary } from "@/lib/client-funnel";
 
@@ -94,7 +94,7 @@ export function ClientsTab<T extends Item>({ issues, status, hrefFor }: {
         <Funnel title="Sales funnel" note="Sales clients, each at its furthest stage. Stages from titles are marked suggested."
           rows={view.salesFunnel.map(s => ({ step: s.stage, count: s.clients.length }))}
           chosen={choice?.funnel === "sales" ? choice.step : null} onChoose={choose("sales")} />
-        <Funnel title="Servicing funnel" note="Requirement items of servicing clients."
+        <Funnel title="Servicing funnel" note="All work items of servicing clients, except meeting notes."
           rows={view.serviceFunnel.map(s => ({ step: s.step, count: s.items.length }))}
           chosen={choice?.funnel === "service" ? choice.step : null} onChoose={choose("service")} />
       </div>

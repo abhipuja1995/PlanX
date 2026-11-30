@@ -1,7 +1,9 @@
 # FEATURE SPECIFICATION
 
 Status: Approved
-<!-- Approved by the owner on 2026-11-30 ("approve funnel spec"). Pushing needs a separate OK. -->
+<!-- Approved by the owner on 2026-11-30 ("approve funnel spec"). Pushing needs a separate OK.
+Changed on 2026-11-30 at the owner's instruction: "client tabs should be part
+of Insights and not separate tab and push to prod". -->
 
 ## 1. Feature Name
 Client funnel and client insights for Sales & Client Service
@@ -17,7 +19,8 @@ client, so that I can see what to follow up today.
 
 ## 4. Scope
 ### In Scope
-- A `Clients` tab, shown only when Workspace is `Sales & Client Service`
+- A `Clients` sub-tab inside `Insights`, shown only when Workspace is
+  `Sales & Client Service`; there is no separate top-level tab
 - A sales funnel, a servicing funnel and one summary per client
 
 ### Out of Scope
@@ -63,7 +66,7 @@ BR-003: No client name is written in code, tests, specs or logs. The
 repository is public.
 
 ## 7. User Journey
-A lead picks `Sales & Client Service`, opens `Clients`, sees both funnels, and
+A lead picks `Sales & Client Service`, opens `Insights`, then `Clients`, sees both funnels, and
 works down the client list from the most urgent.
 
 ## 8. Edge Cases
@@ -84,7 +87,8 @@ Uses the issue data the dashboard already loads. Nothing new is stored.
 (Amended and approved by the owner 2026-11-30, after review.)
 
 ## 11. Acceptance Criteria
-AC-001: The tab appears only in `Sales & Client Service`.
+AC-001: `Clients` appears only inside `Insights`, and only in
+`Sales & Client Service`.
 AC-002: Client matching follows FR-001 and FR-002.
 AC-003: Both funnels follow FR-003 to FR-006 and BR-001 to BR-002.
 AC-004: Each client summary has the FR-007 figures and FR-008 order.

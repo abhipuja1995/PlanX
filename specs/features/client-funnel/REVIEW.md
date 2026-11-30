@@ -30,3 +30,10 @@ item matched a listed client.
 | Low: after a retried failed refresh, items can be grouped briefly before module data returns | Not changed |
 
 The fixes were not reviewed again.
+
+## Moved into Insights (2026-11-30, owner's instruction)
+`Clients` became an Insights sub-tab. Browser, made-up data: no top-level tab;
+sub-tab only in the Sales view; leaving that view returns to Summary; stage
+choice works; fits 375px. The Insights headline cards stay above it; they count
+tasks, meeting notes included. The servicing caption was corrected. This change
+had no separate code review.

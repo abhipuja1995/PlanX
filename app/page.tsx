@@ -584,10 +584,11 @@ function MetricTile({ label, value, sub, color }: { label: string; value: string
 const CHART_COLORS = ["var(--c-blue-500)","var(--c-violet-500)","var(--c-emerald-500)","var(--c-amber-500)","var(--c-red-500)","var(--c-pink-500)","var(--c-cyan-500)","var(--c-lime-500)"];
 
 // ── InsightsTab ────────────────────────────────────────────────────────────
-type InsightsSubTab = "summary" | "charts" | "daily" | "weekly";
+type InsightsSubTab = "summary" | "charts" | "daily" | "weekly" | "clients";
 
-function InsightsTab({ issues, subTab, setSubTab }: {
+function InsightsTab({ issues, subTab, setSubTab, clients }: {
   issues: Issue[]; subTab: InsightsSubTab; setSubTab: (t: InsightsSubTab) => void;
+  clients: React.ReactNode; // the Clients sub-tab; null outside the Sales view
 }) {
   const [drilldown, setDrilldown] = useState<{ title: string; issues: Issue[] } | null>(null);
   const [stateTime, setStateTime] = useState<"all" | "week" | "month">("all");
@@ -852,6 +853,7 @@ function InsightsTab({ issues, subTab, setSubTab }: {
           { k: "charts",  label: "📈 Charts" },
           { k: "daily",   label: "🤖 Daily AI Snapshot" },
           { k: "weekly",  label: "📅 Weekly Report" },
+          ...(clients ? [{ k: "clients", label: "👥 Clients" }] : []),
         ].map(t => (
           <button key={t.k} onClick={() => setSubTab(t.k as typeof subTab)} style={subTabStyle(t.k)}>{t.label}</button>
         ))}
@@ -876,6 +878,8 @@ function InsightsTab({ issues, subTab, setSubTab }: {
           </div>
         ))}
       </div>
+
+      {subTab === "clients" && clients}
 
       {/* ── SUMMARY TAB ── */}
       {subTab === "summary" && (
@@ -1507,7 +1511,7 @@ export default function PlaneDashboard() {
   const [clientDataIncomplete, setClientDataIncomplete] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState<"overall" | "overdue" | "anomaly" | "insights" | "clients">("overall");
+  const [activeTab, setActiveTab] = useState<"overall" | "overdue" | "anomaly" | "insights">("overall");
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
 
   const [fProjects,    setFProjects]    = useState<string[]>([]);
@@ -1576,7 +1580,7 @@ export default function PlaneDashboard() {
   const selectView = (next: ViewKey) => {
     setView(next);
     clearFilters();
-    if (next !== "sales" && activeTab === "clients") setActiveTab("overall"); // the tab exists only for Sales
+    if (next !== "sales" && insightsSubTab === "clients") setInsightsSubTab("summary"); // Clients exists only for Sales
   };
   // Everything below reads `scoped`, never `issues`: that is what keeps a view limited to its projects.
   const scoped = useMemo(() => issuesInView(issues, view), [issues, view]);
@@ -1607,7 +1611,6 @@ export default function PlaneDashboard() {
     { key: "overdue"  as const, label: "Overdue",  count: overdueCount },
     { key: "anomaly"  as const, label: "Anomaly",  count: anomalyCount },
     { key: "insights" as const, label: "Insights", count: null },
-    ...(view === "sales" ? [{ key: "clients" as const, label: "Clients", count: null }] : []),
   ];
 
   const showFilters = activeTab === "overall" || activeTab === "overdue";
@@ -1717,9 +1720,9 @@ export default function PlaneDashboard() {
       {loading && <div style={{ background: "var(--bg-card)", border: "1px solid var(--border-glass)", borderRadius: 12, padding: "3rem", textAlign: "center", color: "var(--text-secondary)" }}>Loading issues from Plane…</div>}
 
       {/* keyed by view: AI text from one view can never show under another, even if it arrives late */}
-      {!loading && !error && activeTab === "insights" && <InsightsTab key={view} issues={scoped} subTab={insightsSubTab} setSubTab={setInsightsSubTab} />}
+      {!loading && !error && activeTab === "insights" && <InsightsTab key={view} issues={scoped} subTab={insightsSubTab} setSubTab={setInsightsSubTab}
+        clients={view === "sales" ? <ClientsTab issues={scoped} status={cycleStatus === "ready" && clientDataIncomplete ? "unavailable" : cycleStatus} hrefFor={issueUrl} /> : null} />}
       {!loading && !error && activeTab === "anomaly"  && <AnomalyTab key={view} issues={scoped} />}
-      {!loading && !error && activeTab === "clients" && view === "sales" && <ClientsTab issues={scoped} status={cycleStatus === "ready" && clientDataIncomplete ? "unavailable" : cycleStatus} hrefFor={issueUrl} />}
 
 
       {!loading && !error && activeTab === "overdue" && <OverdueSections split={overdue} cycleStatus={cycleStatus} />}

@@ -1,12 +1,16 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { NextResponse } from "next/server";
-import { PlaneClient } from "@/lib/plane-client";
+import { PlaneBusyError, PlaneClient } from "@/lib/plane-client";
 import { allowedProjects } from "@/lib/project-allowlist";
 import { clientOf, parseClients } from "@/lib/client-funnel";
 import { VIEWS } from "@/lib/dashboard-views";
 
 const WS = process.env.PLANE_WORKSPACE_SLUG!;
 const client = new PlaneClient(process.env.PLANE_API_KEY!, process.env.PLANE_BASE_URL!);
+
+// The last complete reply of each kind, to show while Plane is refusing requests (specs/bugs/plane-rate-limit).
+// shortcut: kept in memory, so a restart clears it.
+const lastComplete = new Map<boolean, { body: object; readAt: string }>();
 
 const SALES_PROJECTS: readonly string[] = VIEWS.find(v => v.key === "sales")!.projects!;
 
@@ -19,7 +23,11 @@ async function batchedMap<T, R>(items: T[], fn: (item: T) => Promise<R>, batchSi
   const results: R[] = [];
   for (let i = 0; i < items.length; i += batchSize) {
     const batchResults = await Promise.allSettled(items.slice(i, i + batchSize).map(fn));
-    results.push(...batchResults.map(r => r.status === "fulfilled" ? r.value : [] as any));
+    results.push(...batchResults.map(r => {
+      if (r.status === "fulfilled") return r.value;
+      if (r.reason instanceof PlaneBusyError) throw r.reason; // never pass a refused lookup off as "none"
+      return [] as any;
+    }));
   }
   return results;
 }
@@ -37,6 +45,7 @@ export async function GET(req: Request) {
     const projects: any[] = allowedProjects(arr(await client.listProjects(WS, noCache)), process.env.PLANE_PROJECT_IDENTIFIERS);
 
     let clientDataIncomplete = false;
+    let lookupFailed = false; // any failed cycle or module lookup: shown, but never kept as complete
 
     const enriched = await Promise.all(projects.map(async (project: any) => {
       const pid = project.id;
@@ -66,7 +75,11 @@ export async function GET(req: Request) {
 
       if (enrich) {
         const cycleResults = await batchedMap(cycles, async (c: any) => {
-          const items = arr(await client.listCycleIssues(WS, pid, c.id, noCache).catch(() => []));
+          const items = arr(await client.listCycleIssues(WS, pid, c.id, noCache).catch(error => {
+            if (error instanceof PlaneBusyError) throw error;
+            lookupFailed = true;
+            return [];
+          }));
           const cy = cycleMap[c.id];
           const end_date = cy?.end_date ?? cy?.ended_at ?? null;
           // API returns full issue objects — the issue ID is in the `id` field
@@ -77,7 +90,9 @@ export async function GET(req: Request) {
             if (iid) issueCycle[iid] = { name, end_date };
 
         const modResults = await batchedMap(mods, async (m: any) => {
-          const items = arr(await client.listModuleIssues(WS, pid, m.id, noCache).catch(() => {
+          const items = arr(await client.listModuleIssues(WS, pid, m.id, noCache).catch(error => {
+            if (error instanceof PlaneBusyError) throw error;
+            lookupFailed = true;
             if (isSales) clientDataIncomplete = true; // the Clients tab must not read this as "no module"
             return [];
           }));
@@ -149,8 +164,7 @@ export async function GET(req: Request) {
       i.labels.forEach((l: string) => labelSet.add(l));
     }
 
-    return NextResponse.json(
-      {
+    const reply = {
         issues: allIssues,
         enriched: enrich,
         clientDataIncomplete,
@@ -163,10 +177,21 @@ export async function GET(req: Request) {
           modules: Array.from(moduleSet),
           labels: Array.from(labelSet),
         },
-      },
+      };
+    if (!lookupFailed) lastComplete.set(enrich, { body: reply, readAt: new Date().toISOString() });
+    return NextResponse.json(
+      reply,
       { headers: { "Cache-Control": refresh ? "no-store" : "s-maxage=300, stale-while-revalidate=60" } }
     );
   } catch (err: any) {
+    if (err instanceof PlaneBusyError) {
+      console.warn("[issues] Plane is busy");
+      const kept = lastComplete.get(enrich);
+      const headers = { "Cache-Control": "no-store" };
+      return kept
+        ? NextResponse.json({ ...kept.body, stale: true, readAt: kept.readAt }, { headers })
+        : NextResponse.json({ error: err.message }, { status: 503, headers });
+    }
     console.error("Plane API error:", err);
     return NextResponse.json({ error: err.message }, { status: 500 });
   }

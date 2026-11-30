@@ -22,6 +22,7 @@ Object.assign(process.env, {
   PLANE_PROJECT_IDENTIFIERS: `ABC${BAD}`, BREVO_API_KEY: "made-up-brevo", SMTP_FROM_EMAIL: "from@example.test",
 });
 const { GET } = await import("../../app/api/mailer/route.ts");
+const { resetPlaneState } = await import("../../lib/plane-client.ts");
 
 const EVIL = '<img src=x onerror=alert(1)>';
 const LINK = '<a href="https://evil.test">click</a>';
@@ -32,6 +33,7 @@ const ISSUE = { id: `i1${BAD}`, name: `Fix R&D ${EVIL}`, sequence_id: `7${BAD}`,
 let plane, brevo, brevoKeys, logged, failPlane, failBrevo;
 beforeEach(() => {
   mock.restoreAll();
+  resetPlaneState(); // no reads kept from an earlier test
   plane = []; brevo = []; brevoKeys = []; logged = []; failPlane = false; failBrevo = false;
   process.env.BREVO_API_KEY = "made-up-brevo";
   for (const level of ["log", "error", "warn"]) mock.method(console, level, (...a) => logged.push(a.map(String).join(" ")));

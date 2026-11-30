@@ -2,6 +2,63 @@
 import { createHash } from "node:crypto";
 type ReqOpts = { noCache?: boolean };
 
+// ── Staying under Plane's limit (specs/bugs/plane-rate-limit) ─────────────
+const CACHE_MS = 300_000;         // how long a successful read is reused
+const RETRY_LIMIT_MS = 60_000;    // longest one request keeps retrying after its first refusal
+const QUEUE_LIMIT_MS = 90_000;    // longest one request waits for its turn
+
+export class PlaneBusyError extends Error {
+  constructor() {
+    super("Plane is busy (too many requests). Try again in a minute.");
+    this.name = "PlaneBusyError";
+  }
+}
+
+export const planeTiming = { now: () => Date.now(), sleep: (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms)) };
+
+// Shared by every client on this server, because Plane counts per API key.
+// shortcut: kept in memory, so each server instance and each restart counts on its own.
+const sent: number[] = [];                              // times of requests that reached Plane
+// Our own cache, not Next.js's: that one serves answers of any age while it refreshes them in the background,
+// which would show old data as current and send requests that take no turn.
+const kept = new Map<string, { at: number; value: unknown }>();
+const inProgress = new Map<string, Promise<unknown>>(); // identical requests share one answer
+let blockedUntil = 0;
+
+export function resetPlaneState() {
+  sent.length = 0;
+  kept.clear();
+  inProgress.clear();
+  blockedUntil = 0;
+}
+
+function perMinute(): number {
+  const setting = Number(process.env.PLANE_REQUESTS_PER_MINUTE);
+  return Number.isInteger(setting) && setting > 0 ? setting : 50;
+}
+
+async function waitForTurn(deadline: number) {
+  for (;;) {
+    const now = planeTiming.now();
+    while (sent.length && now - sent[0] >= 60_000) sent.shift();
+    const limit = perMinute();
+    const full = sent.length >= limit ? sent[sent.length - limit] + 60_000 - now : 0;
+    const wait = Math.max(blockedUntil - now, full);
+    if (wait <= 0) {
+      sent.push(now);
+      return;
+    }
+    if (now + wait > deadline) throw new PlaneBusyError();
+    await planeTiming.sleep(wait);
+  }
+}
+
+// Plane's own wait if it names one, otherwise 2, 4, 8, 16 then 30 seconds.
+function retryDelay(res: Response, attempt: number): number {
+  const asked = Number(res.headers.get("retry-after"));
+  return asked > 0 ? asked * 1000 : Math.min(2000 * 2 ** attempt, 30_000);
+}
+
 export class PlaneClient {
   private apiKey: string;
   private baseUrl: string;
@@ -11,23 +68,55 @@ export class PlaneClient {
     this.baseUrl = (baseUrl || "").replace(/\/$/, "");
   }
 
-  async request(method: string, path: string, body?: object, opts: ReqOpts = {}) {
+  request(method: string, path: string, body?: object, opts: ReqOpts = {}): Promise<any> {
+    if (method !== "GET") return this.send(method, path, body, opts);
+    const key = `${opts.noCache ? "live" : "cached"} ${this.baseUrl}${path} ${this.apiKey}`;
+    let running = inProgress.get(key);
+    if (!running) {
+      running = this.send(method, path, body, opts).finally(() => inProgress.delete(key));
+      inProgress.set(key, running);
+    }
+    return running;
+  }
+
+  private async send(method: string, path: string, body?: object, opts: ReqOpts = {}) {
     // fetch's "invalid header value" error repeats the whole value, so never hand it one like that.
     if (/[\0\r\n]/.test(this.apiKey.trim())) {
       throw new Error("PLANE_API_KEY contains a line break or NUL. Paste the key again as a single line.");
     }
-    const res = await fetch(`${this.baseUrl}${path}`, {
-      method,
-      headers: { "X-API-Key": this.apiKey, "Content-Type": "application/json" },
-      body: body ? JSON.stringify(body) : undefined,
-      ...(opts.noCache ? { cache: "no-store" } : { next: { revalidate: 300 } }),
-    } as RequestInit);
+    const url = `${this.baseUrl}${path}`;
+    const recent = kept.get(url);
+    // `noCache` (Refresh) skips the kept answer, but what it reads is still kept for the next load.
+    if (method === "GET" && !opts.noCache && recent && planeTiming.now() - recent.at < CACHE_MS) return recent.value;
+
+    let res: Response;
+    let refusedSince: number | undefined;
+    for (let attempt = 0; ; attempt++) {
+      await waitForTurn(planeTiming.now() + QUEUE_LIMIT_MS);
+      res = await fetch(url, {
+        method,
+        headers: { "X-API-Key": this.apiKey, "Content-Type": "application/json" },
+        body: body ? JSON.stringify(body) : undefined,
+        cache: "no-store",
+      });
+      if (res.status !== 429) break;
+      const now = planeTiming.now();
+      refusedSince ??= now; // waiting for a turn does not count against the retry time
+      const delay = retryDelay(res, attempt);
+      blockedUntil = Math.max(blockedUntil, now + Math.min(delay, RETRY_LIMIT_MS)); // everyone waits
+      if (now + delay - refusedSince > RETRY_LIMIT_MS) {
+        await this.logRefusal(res);
+        throw new PlaneBusyError();
+      }
+    }
     if (!res.ok) {
       await this.logRefusal(res);
       throw new Error(`Plane API ${method} ${path} → ${res.status}`);
     }
     if (res.status === 204) return null;
-    return res.json();
+    const value = await res.json();
+    if (method === "GET") kept.set(url, { at: planeTiming.now(), value });
+    return value;
   }
 
   // Temporary diagnostic (specs/bugs/plane-403-on-render): who refused the request, and whether the

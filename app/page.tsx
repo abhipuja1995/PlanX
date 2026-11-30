@@ -1514,6 +1514,7 @@ export default function PlaneDashboard() {
   const [enriching, setEnriching] = useState(false);
   const [cycleFailed, setCycleFailed] = useState(false);
   const [clientDataIncomplete, setClientDataIncomplete] = useState(false);
+  const [staleSince, setStaleSince] = useState<string | null>(null); // set while Plane is busy and older data is shown
   // Whether to show the tab only; the server checks again before giving any data.
   const [healthAllowed, setHealthAllowed] = useState(false);
   useEffect(() => {
@@ -1540,13 +1541,14 @@ export default function PlaneDashboard() {
   // Loads can overlap (Refresh or the timer while cycle data is pending): only the latest may apply.
   const latestLoad = useRef(0);
 
-  const loadData = (isRefresh = false) => {
+  // `skipCache` is the Refresh button. The timed reload uses the 5-minute cache, to spare Plane's request limit.
+  const loadData = (isRefresh = false, skipCache = isRefresh) => {
     const load = ++latestLoad.current;
     const stale = () => load !== latestLoad.current;
     if (isRefresh) setRefreshing(true);
     else setLoading(true);
     setError(null);
-    return fetch(isRefresh ? "/api/issues?refresh=1" : "/api/issues")
+    return fetch(skipCache ? "/api/issues?refresh=1" : "/api/issues")
       .then(r => r.json())
       .then(data => {
         if (stale()) return;
@@ -1554,23 +1556,25 @@ export default function PlaneDashboard() {
         setIssues(data.issues);
         setLoading(false);
         setRefreshing(false);
-        setLastUpdated(new Date());
+        setStaleSince(data.stale ? data.readAt : null);
+        setLastUpdated(data.stale ? new Date(data.readAt) : new Date());
 
         setEnriching(true);
         setCycleFailed(false);
-        return fetch(isRefresh ? "/api/issues?enrich=1&refresh=1" : "/api/issues?enrich=1")
+        return fetch(skipCache ? "/api/issues?enrich=1&refresh=1" : "/api/issues?enrich=1")
           .then(r => r.json())
           .then(enriched => {
             if (stale()) return;
             if (enriched.error) { setCycleFailed(true); return; }
             setClientDataIncomplete(Boolean(enriched.clientDataIncomplete));
+            if (enriched.stale) setStaleSince(current => current ?? enriched.readAt);
             const enrichMap = new Map(enriched.issues.map((i: Issue) => [i.id, i]));
             setIssues(prev => prev.map(issue => {
               const e = enrichMap.get(issue.id) as Issue | undefined;
               if (!e) return issue;
               return { ...issue, cycle: e.cycle, modules: e.modules, cycle_end_date: e.cycle_end_date, completed_at: e.completed_at, updated_at: e.updated_at };
             }));
-            setLastUpdated(new Date());
+            setLastUpdated(enriched.stale || data.stale ? new Date(enriched.stale ? enriched.readAt : data.readAt) : new Date());
           })
           .catch(() => { if (!stale()) setCycleFailed(true); })
           .finally(() => { if (!stale()) setEnriching(false); });
@@ -1580,7 +1584,7 @@ export default function PlaneDashboard() {
 
   useEffect(() => {
     loadData();
-    const interval = setInterval(() => loadData(true), 30 * 60 * 1000);
+    const interval = setInterval(() => loadData(true, false), 30 * 60 * 1000);
     return () => clearInterval(interval);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -1685,6 +1689,12 @@ export default function PlaneDashboard() {
           <style>{`@keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }`}</style>
         </div>
       </div>
+
+      {staleSince && !error && (
+        <p className="health-warning" role="status">
+          Plane is busy, so this is older data, read on {new Date(staleSince).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}. It may be out of date. Try Refresh in a minute.
+        </p>
+      )}
 
       {/* Tabs */}
       <div style={{ display: "flex", alignItems: "center", gap: 8, borderBottom: "1px solid var(--border-glass)", marginBottom: "1.5rem" }}>

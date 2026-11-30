@@ -15,6 +15,11 @@
   Needs Chrome or Edge 123, Safari 17.5, Firefox 120 or later.
 - Phones: a filter button in the tab bar shows and hides the filters.
 
+### Fixed
+- Plane's request limit (429) no longer blanks the dashboard: requests are paced
+  and retried, identical ones are shared, and if Plane stays busy the last
+  complete data is shown with its time. `PLANE_REQUESTS_PER_MINUTE` (default 50).
+
 ### Security
 - The daily mailer needs a secret of at least 32 characters in the
   `Authorization` header. Replies and send logs carry no names or addresses,

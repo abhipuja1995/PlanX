@@ -1,7 +1,7 @@
 // Run: node --test tests/*/*.test.mjs   (Node 22.18+ / 23.6+ loads the .ts import directly)
-import { test, afterEach } from "node:test";
+import { test, afterEach, beforeEach } from "node:test";
 import assert from "node:assert/strict";
-import { PlaneClient } from "../../lib/plane-client.ts";
+import { PlaneClient, resetPlaneState } from "../../lib/plane-client.ts";
 
 const realFetch = globalThis.fetch;
 afterEach(() => { globalThis.fetch = realFetch; });
@@ -15,7 +15,7 @@ function fakePlane(pages, { cursorFor = (per, n) => `${per}:${n}:0`, failPage } 
     const n = Number((q.get("cursor") ?? `${per}:0:0`).split(":")[1]);
     calls.push({ url, init });
     if (calls.length > 20) throw new Error("runaway requests");
-    if (n === failPage) return new Response("{}", { status: 429 });
+    if (n === failPage) return new Response("{}", { status: 500 });
     return Response.json({
       results: pages[n],
       next_cursor: cursorFor(per, n + 1),
@@ -24,6 +24,8 @@ function fakePlane(pages, { cursorFor = (per, n) => `${per}:${n}:0`, failPage } 
   };
   return calls;
 }
+beforeEach(() => resetPlaneState()); // each test starts with nothing kept
+process.env.PLANE_REQUESTS_PER_MINUTE = "100000"; // these tests make many calls; pacing has its own tests
 const client = () => new PlaneClient("fake-key", "http://plane.test");
 const items = (from, count) => Array.from({ length: count }, (_, i) => ({ id: `i${from + i}` }));
 // Same unpacking as arr() in both routes.
@@ -33,7 +35,7 @@ test("listIssues returns every page and keeps per_page", async () => {
   const calls = fakePlane([items(0, 250), items(250, 250), items(500, 100)]);
   const issues = rows(await client().listIssues("ws", "p1"));
   assert.equal(issues.length, 600);
-  assert.equal(calls.filter(c => c.init.cache === "no-store").length, 3);
+  assert.equal(calls.filter(c => c.init.cache === "no-store").length, 4); // the first page, then all three read together
   assert.ok(calls.every(c => new URL(c.url).searchParams.get("per_page") === "250"));
 });
 
@@ -69,7 +71,7 @@ test("an item repeated across pages is kept once", async () => {
 
 test("a failing later page fails the whole call", async () => {
   fakePlane([items(0, 2), items(2, 2)], { failPage: 1 });
-  await assert.rejects(client().listIssues("ws", "p1"), /429/);
+  await assert.rejects(client().listIssues("ws", "p1"), /500/); // a 429 is retried: see plane-rate-limit.test
 });
 
 test("a later page without results fails the whole call", async () => {
@@ -106,23 +108,24 @@ test("noCache and extra params reach every list and page", async () => {
   }
 });
 
-// Next caches each page URL on its own, so cached pages can be of different ages.
-test("a multi-page list is never assembled from cached pages", async () => {
-  globalThis.fetch = async (url, init) => {
-    const live = init.cache === "no-store";
-    const second = url.includes("cursor=");
-    return Response.json(second
-      ? { results: live ? items(2, 2) : items(2, 1), next_page_results: false }
-      : { results: items(0, 2), next_cursor: "250:1:0", next_page_results: true });
-  };
-  assert.equal(rows(await client().listIssues("ws", "p1")).length, 4);
+// A kept first page and a newer second page would be of different ages, which can drop or repeat items.
+test("a multi-page list is never assembled from kept pages", async () => {
+  let version = "old";
+  globalThis.fetch = async url => Response.json(url.includes("cursor=")
+    ? { results: [{ id: 3, version }, { id: 4, version }], next_page_results: false }
+    : { results: [{ id: 1, version }, { id: 2, version }], next_cursor: "250:1:0", next_page_results: true });
+  await client().listIssues("ws", "p1");
+  version = "new";
+  const again = await client().listIssues("ws", "p1");
+  assert.deepEqual(again.map(i => i.version), ["new", "new", "new", "new"]);
 });
 
-test("a single-page list still uses the cache", async () => {
+test("a recent single-page list is reused, and every request sent goes to Plane itself", async () => {
   const calls = fakePlane([items(0, 2)]);
   await client().listIssues("ws", "p1");
+  await client().listIssues("ws", "p1");
   assert.equal(calls.length, 1);
-  assert.deepEqual(calls[0].init.next, { revalidate: 300 });
+  assert.equal(calls[0].init.cache, "no-store");
 });
 
 test("endless new cursors stop at a page limit", async () => {

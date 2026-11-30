@@ -25,7 +25,7 @@ globalThis.fetch = async url => {
   const path = new URL(url).pathname;
   assert.ok(String(url).startsWith("http://plane.test/"), `unexpected host: ${url}`);
   const project = path.match(/projects\/(\w+)\//)?.[1];
-  if (path.endsWith("/module-issues/")) return project === failing ? new Response("busy", { status: 429 }) : Response.json([{ id: `${project}-1` }]);
+  if (path.endsWith("/module-issues/")) return project === failing ? new Response("broken", { status: 500 }) : Response.json([{ id: `${project}-1` }]);
   if (path.endsWith("/projects/")) return Response.json([{ id: "sales", identifier: "CLIENTPROJ", name: "S" }, { id: "other", identifier: "OTHER", name: "O" }]);
   if (path.endsWith("/modules/")) return Response.json([{ id: "m1", name: "Minutes of Meeting" }]);
   if (path.endsWith("/issues/")) return Response.json([{ id: `${project}-1`, name: "Acme <> Pilot", state: "s" }]);

@@ -1,15 +1,21 @@
-// Google sign-in is switched off for now (specs/features/password-login). To restore it, uncomment
-// this import and the provider below, and the Google button in app/login/page.tsx.
-// import GoogleProvider from "next-auth/providers/google";
+import GoogleProvider from "next-auth/providers/google";
 import CredentialsProvider from "next-auth/providers/credentials";
 import type { NextAuthOptions } from "next-auth";
 import { createAdminSignIn } from "@/lib/admin-login";
+import { COMPANY_DOMAIN, allowSignIn } from "@/lib/google-signin";
 import { SESSION_MAX_SECONDS, isSessionFresh } from "@/lib/session-age";
 
 const adminSignIn = createAdminSignIn();
 
 export const authOptions: NextAuthOptions = {
   providers: [
+    // Company sign-in with Google; the admin password below is the backup (specs/features/google-signin-restore).
+    GoogleProvider({
+      clientId:     process.env.GOOGLE_CLIENT_ID ?? "",
+      clientSecret: process.env.GOOGLE_CLIENT_SECRET ?? "",
+      // Always show the account chooser, so a refused account can be swapped. hd is only a hint to Google.
+      authorization: { params: { prompt: "select_account", hd: COMPANY_DOMAIN } },
+    }),
     CredentialsProvider({
       name: "Admin",
       credentials: {
@@ -18,10 +24,6 @@ export const authOptions: NextAuthOptions = {
       },
       authorize: (credentials, req) => adminSignIn(credentials ?? {}, req.headers ?? {}),
     }),
-    // GoogleProvider({
-    //   clientId:     process.env.GOOGLE_CLIENT_ID!,
-    //   clientSecret: process.env.GOOGLE_CLIENT_SECRET!,
-    // }),
   ],
   pages: {
     signIn: "/login",
@@ -29,12 +31,7 @@ export const authOptions: NextAuthOptions = {
   session: { strategy: "jwt", maxAge: SESSION_MAX_SECONDS },
   callbacks: {
     async signIn({ account, profile }) {
-      if (account?.provider !== "google") return account?.provider === "credentials";
-      const email = (profile?.email ?? "").toLowerCase();
-      if (!email.endsWith("@credresolve.com")) {
-        return "/login?error=unauthorized_domain";
-      }
-      return true;
+      return allowSignIn({ account, profile });
     },
     async jwt({ token, user }) {
       if (user) token.signedInAt = Date.now();

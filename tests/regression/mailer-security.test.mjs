@@ -29,15 +29,18 @@ const MEMBER = { id: "m1", email: "person@example.test", display_name: `Asha ${L
 const ISSUE = { id: `i1${BAD}`, name: `Fix R&D ${EVIL}`, sequence_id: `7${BAD}`, priority: `high${BAD}`, state: "s1",
   target_date: "2020-01-01", start_date: null, assignees: ["m1"], created_by: "m1" };
 
-let plane, brevo, logged, failPlane, failBrevo;
+let plane, brevo, brevoKeys, logged, failPlane, failBrevo;
 beforeEach(() => {
   mock.restoreAll();
-  plane = []; brevo = []; logged = []; failPlane = false; failBrevo = false;
+  plane = []; brevo = []; brevoKeys = []; logged = []; failPlane = false; failBrevo = false;
+  process.env.BREVO_API_KEY = "made-up-brevo";
   for (const level of ["log", "error", "warn"]) mock.method(console, level, (...a) => logged.push(a.map(String).join(" ")));
   process.env.MAILER_SECRET = SECRET;
   globalThis.fetch = async (url, init) => {
     const u = String(url);
     if (u === "https://api.brevo.com/v3/smtp/email") {
+      new Headers(init.headers); // rejects a bad header value, repeating it, as the real fetch does
+      brevoKeys.push(init.headers["api-key"]);
       brevo.push(JSON.parse(init.body));
       return failBrevo ? new Response(`bad recipient ${MEMBER.email}`, { status: 400 }) : Response.json({ messageId: "1" });
     }
@@ -130,4 +133,32 @@ test("AC-006: Plane text is escaped in the email, and still reads correctly", as
     }
   }
   assert.ok(brevo.some(m => m.htmlContent.includes(`>high${safe}</span>`)), "priority");
+});
+
+// specs/bugs/brevo-key-in-logs (its own acceptance criteria). No NUL case: a setting cannot hold one
+// (process.env cuts the value off at it), so it can never reach the route.
+for (const [name, key] of [["a line break inside", "FAKEONE\nFAKETWO"], ["a Windows line break inside", "FAKEONE\r\nFAKETWO"],
+  ["a lone carriage return inside", "FAKEONE\rFAKETWO"], ["no value", undefined], ["an empty value", ""], ["only spaces", "  \n "]]) {
+  test(`brevo key AC-001/002/004: with ${name}, the send fails and the key is not logged`, async () => {
+    if (key === undefined) delete process.env.BREVO_API_KEY; else process.env.BREVO_API_KEY = key;
+    const res = await call();
+    await new Promise(r => setTimeout(r, 1500)); // time for a background send to try and log
+    const seen = logged.join("\n") + JSON.stringify(await res.json());
+    assert.ok(!seen.includes("FAKEONE") && !seen.includes("FAKETWO"), seen);
+    assert.equal(res.status, 500);
+    assert.ok(logged.some(l => l.includes("BREVO_API_KEY") && l.includes("one line")), logged.join("\n"));
+    assert.equal(plane.length + brevo.length, 0);
+  });
+}
+
+test("brevo key AC-003: spaces and line breaks around the key are ignored", async () => {
+  process.env.BREVO_API_KEY = "  made-up-brevo\r\n";
+  await call();
+  await settle(2);
+  assert.deepEqual(brevoKeys, ["made-up-brevo", "made-up-brevo"]);
+});
+
+test("brevo key AC-005: a dry run works without a key", async () => {
+  delete process.env.BREVO_API_KEY;
+  assert.equal((await call("?dry=1")).status, 200);
 });

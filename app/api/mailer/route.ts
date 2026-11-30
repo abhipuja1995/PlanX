@@ -147,6 +147,13 @@ export async function GET(req: Request) {
 
   const dryRun  = searchParams.get("dry") === "1";
 
+  // Checked before any email is built: fetch's "invalid header value" error repeats the whole key into the log.
+  const brevoKey = (process.env.BREVO_API_KEY ?? "").trim();
+  if (!dryRun && (!brevoKey || /[\0\r\n]/.test(brevoKey))) {
+    console.error("[mailer] BREVO_API_KEY is missing or has a line break or NUL. Paste the key again as one line.");
+    return NextResponse.json({ error: "Mailer failed. See the server log." }, { status: 500 });
+  }
+
   try {
     // ── 1. Resolve workspace member emails ────────────────────────────────
     const wsMembers = arr(await client.listWorkspaceMembers(WS));
@@ -226,7 +233,6 @@ export async function GET(req: Request) {
     const preview: any[] = [];
 
     if (!dryRun) {
-      const BREVO_KEY = process.env.BREVO_API_KEY!;
       const fromEmail = process.env.SMTP_FROM_EMAIL ?? "abhijit.scd@gmail.com";
       const fromName  = process.env.SMTP_FROM_NAME  ?? "Nirmaan";
 
@@ -234,7 +240,7 @@ export async function GET(req: Request) {
       const brevoSend = async (to: string, subject: string, html: string) => {
         const res = await fetch("https://api.brevo.com/v3/smtp/email", {
           method: "POST",
-          headers: { "api-key": BREVO_KEY, "Content-Type": "application/json" },
+          headers: { "api-key": brevoKey, "Content-Type": "application/json" },
           body: JSON.stringify({
             sender:      { name: fromName, email: fromEmail },
             to:          [{ email: to }],

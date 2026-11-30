@@ -2,6 +2,8 @@
 
 ## 2026-11-30
 ### Added
+- Sales & Client Service: a `Clients` tab with sales and servicing funnels and a
+  summary per client. Set `PLANE_CLIENTS` on the server to name the clients.
 - Dark and light themes with a toggle; follows the device until you choose.
   Needs Chrome or Edge 123, Safari 17.5, Firefox 120 or later.
 - Phones: a filter button in the tab bar shows and hides the filters.

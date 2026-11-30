@@ -3,6 +3,7 @@
 import { useState, useEffect, useMemo, useRef, useCallback } from "react";
 import { useSession, signOut } from "next-auth/react";
 import { ThemeToggle } from "@/components/ThemeToggle";
+import { ClientsTab } from "@/components/ClientsTab";
 import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer,
   AreaChart, Area, PieChart, Pie, Cell, RadialBarChart, RadialBar,
@@ -16,6 +17,8 @@ interface Issue {
   priority: string;
   state_name: string;
   state_color: string;
+  client: string | null; // Sales project only
+  client_confirmed: boolean;
   state_group: string;
   assignees: string[];
   created_by: string;
@@ -1501,9 +1504,10 @@ export default function PlaneDashboard() {
   const [loading, setLoading] = useState(true);
   const [enriching, setEnriching] = useState(false);
   const [cycleFailed, setCycleFailed] = useState(false);
+  const [clientDataIncomplete, setClientDataIncomplete] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState<"overall" | "overdue" | "anomaly" | "insights">("overall");
+  const [activeTab, setActiveTab] = useState<"overall" | "overdue" | "anomaly" | "insights" | "clients">("overall");
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
 
   const [fProjects,    setFProjects]    = useState<string[]>([]);
@@ -1542,6 +1546,7 @@ export default function PlaneDashboard() {
           .then(enriched => {
             if (stale()) return;
             if (enriched.error) { setCycleFailed(true); return; }
+            setClientDataIncomplete(Boolean(enriched.clientDataIncomplete));
             const enrichMap = new Map(enriched.issues.map((i: Issue) => [i.id, i]));
             setIssues(prev => prev.map(issue => {
               const e = enrichMap.get(issue.id) as Issue | undefined;
@@ -1568,7 +1573,11 @@ export default function PlaneDashboard() {
   const activeFilters = [fProjects, fCreatedBys, fAssignees, fModules, fCycles, fPriorities, fStates, fDateFrom, fDateTo].filter(v => v.length > 0).length;
   const [filtersOpen, setFiltersOpen] = useState(false); // phones only; wider screens always show the filters
 
-  const selectView = (next: ViewKey) => { setView(next); clearFilters(); };
+  const selectView = (next: ViewKey) => {
+    setView(next);
+    clearFilters();
+    if (next !== "sales" && activeTab === "clients") setActiveTab("overall"); // the tab exists only for Sales
+  };
   // Everything below reads `scoped`, never `issues`: that is what keeps a view limited to its projects.
   const scoped = useMemo(() => issuesInView(issues, view), [issues, view]);
   const choices = useMemo(() => filterChoices(scoped), [scoped]);
@@ -1598,9 +1607,10 @@ export default function PlaneDashboard() {
     { key: "overdue"  as const, label: "Overdue",  count: overdueCount },
     { key: "anomaly"  as const, label: "Anomaly",  count: anomalyCount },
     { key: "insights" as const, label: "Insights", count: null },
+    ...(view === "sales" ? [{ key: "clients" as const, label: "Clients", count: null }] : []),
   ];
 
-  const showFilters = activeTab !== "anomaly" && activeTab !== "insights";
+  const showFilters = activeTab === "overall" || activeTab === "overdue";
 
   return (
     <main style={{ padding: "2rem", minHeight: "100vh" }}>
@@ -1709,6 +1719,7 @@ export default function PlaneDashboard() {
       {/* keyed by view: AI text from one view can never show under another, even if it arrives late */}
       {!loading && !error && activeTab === "insights" && <InsightsTab key={view} issues={scoped} subTab={insightsSubTab} setSubTab={setInsightsSubTab} />}
       {!loading && !error && activeTab === "anomaly"  && <AnomalyTab key={view} issues={scoped} />}
+      {!loading && !error && activeTab === "clients" && view === "sales" && <ClientsTab issues={scoped} status={cycleStatus === "ready" && clientDataIncomplete ? "unavailable" : cycleStatus} hrefFor={issueUrl} />}
 
 
       {!loading && !error && activeTab === "overdue" && <OverdueSections split={overdue} cycleStatus={cycleStatus} />}

@@ -2,9 +2,13 @@
 import { NextResponse } from "next/server";
 import { PlaneClient } from "@/lib/plane-client";
 import { allowedProjects } from "@/lib/project-allowlist";
+import { clientOf, parseClients } from "@/lib/client-funnel";
+import { VIEWS } from "@/lib/dashboard-views";
 
 const WS = process.env.PLANE_WORKSPACE_SLUG!;
 const client = new PlaneClient(process.env.PLANE_API_KEY!, process.env.PLANE_BASE_URL!);
+
+const SALES_PROJECTS: readonly string[] = VIEWS.find(v => v.key === "sales")!.projects!;
 
 function arr(data: any): any[] { return data?.results ?? (Array.isArray(data) ? data : []); }
 function toMap<T>(items: T[], key: keyof T): Record<string, T> {
@@ -29,10 +33,15 @@ export async function GET(req: Request) {
   const noCache = { noCache: refresh };
 
   try {
+    const listedClients = parseClients(process.env.PLANE_CLIENTS);
     const projects: any[] = allowedProjects(arr(await client.listProjects(WS, noCache)), process.env.PLANE_PROJECT_IDENTIFIERS);
+
+    let clientDataIncomplete = false;
 
     const enriched = await Promise.all(projects.map(async (project: any) => {
       const pid = project.id;
+      // Client names are read from titles in the Sales project only (specs/features/client-funnel).
+      const isSales = SALES_PROJECTS.includes(String(project.identifier).toUpperCase());
 
       const [issues, states, labels, cycles, mods, members] = await Promise.all([
         client.listIssues(WS, pid, "", noCache).then(arr),
@@ -68,7 +77,10 @@ export async function GET(req: Request) {
             if (iid) issueCycle[iid] = { name, end_date };
 
         const modResults = await batchedMap(mods, async (m: any) => {
-          const items = arr(await client.listModuleIssues(WS, pid, m.id, noCache).catch(() => []));
+          const items = arr(await client.listModuleIssues(WS, pid, m.id, noCache).catch(() => {
+            if (isSales) clientDataIncomplete = true; // the Clients tab must not read this as "no module"
+            return [];
+          }));
           // API returns full issue objects — the issue ID is in the `id` field
           return items.map((mi: any) => ({ iid: mi.id ?? mi.issue ?? mi.issue_id, name: moduleMap[m.id]?.name ?? m.id }));
         });
@@ -88,7 +100,10 @@ export async function GET(req: Request) {
       return issues.map((issue: any) => {
         const state = stateMap[issue.state];
         const labelIds: string[] = issue.labels ?? issue.label_ids ?? [];
+        const forClient = isSales ? clientOf(issue.name ?? "", listedClients) : null;
         return {
+          client: forClient?.name ?? null,
+          client_confirmed: forClient?.confirmed ?? false,
           id: issue.id,
           sequence_id: issue.sequence_id,
           name: issue.name,
@@ -138,6 +153,7 @@ export async function GET(req: Request) {
       {
         issues: allIssues,
         enriched: enrich,
+        clientDataIncomplete,
         filters: {
           projects: projects.map((p: any) => ({ id: p.id, name: p.name })),
           members: Array.from(memberSet.keys()),

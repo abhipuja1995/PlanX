@@ -11,6 +11,10 @@ lint on the changed code files.
 | AC-006 | Regression test with hostile values; removing any one of 10 escapes makes it fail | Pass |
 | AC-007 | The scheduler script run with a fake `curl`: 200, 500, non-number counts, missing address, plain http. No reply or secret printed; no request without a safe address | Pass |
 
+## Live (2026-11-30)
+After deploy, a request without the secret got 401. The older log item in
+REVIEW.md is fixed in `specs/bugs/brevo-key-in-logs`.
+
 ## Not verified
 A real Brevo send, the scheduler on GitHub, repository and server settings,
 `npm audit`.

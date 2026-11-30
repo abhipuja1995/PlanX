@@ -6,5 +6,5 @@
 - [x] `app/login/page.tsx`
 - [x] Verification and local run
 - [x] Reviews and fixes
-- [ ] Commit, push, live check
+- [x] Commit, push, live check (signed-out checks; d5a537c)
 - [ ] Owner: Google client and Render settings, then AC-006

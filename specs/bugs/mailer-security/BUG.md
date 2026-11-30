@@ -1,6 +1,6 @@
 # BUG REPORT
 
-Status: Approved
+Status: Done
 <!-- Approved by the owner on 2026-11-30, with the recommended answers (test_to
 removed; dry run shows type, count and issue keys; workflow reads MAILER_URL;
 AC-005 approved). This repository is public, so this copy leaves out

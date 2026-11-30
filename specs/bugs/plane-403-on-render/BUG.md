@@ -25,7 +25,14 @@ projects; Node's default request headers were not blocked.
 High: the deployed dashboard shows no data.
 
 ## 6. Root Cause
-Not known. Two explanations remain:
+**Found 2026-11-29 with the diagnostic:** Cloudflare, in front of Plane,
+refused the request from Render. The reply was Cloudflare's HTML page, not
+Plane's JSON, and lacked the `via` header that replies from the Plane server
+carry, so the request did not reach Plane. Which Cloudflare rule did it is not
+yet known. Separately, the key on Render is not the one that was tested from
+the owner's computer (hashes differ); whether it is valid is not yet known.
+
+Before the diagnostic, two explanations were open:
 - Render holds a different value from the working key.
 - Something between Render and Plane refuses Render's requests. Supporting
   sign, not proof: on 2026-11-28 Render got 403 while no `PLANE_API_KEY` was

@@ -67,8 +67,8 @@ function ClientCard<T extends Item>({ client, items, open, kind, hrefFor }: {
   );
 }
 
-export function ClientsTab<T extends Item>({ issues, status, hrefFor }: {
-  issues: T[]; status: "loading" | "unavailable" | "ready"; hrefFor: (item: T) => string;
+export function ClientsTab<T extends Item>({ issues, status, hrefFor, listSet = true }: {
+  issues: T[]; status: "loading" | "unavailable" | "ready"; hrefFor: (item: T) => string; listSet?: boolean;
 }) {
   const view = useMemo(() => buildClientView(issues), [issues]);
   const [choice, setChoice] = useState<Choice>(null);
@@ -77,7 +77,8 @@ export function ClientsTab<T extends Item>({ issues, status, hrefFor }: {
   if (status !== "ready") {
     return <p className="client-note" role="status">{status === "loading" ? "Loading module data…" : "Module data is unavailable, so clients cannot be grouped. Press Refresh to try again."}</p>;
   }
-  if (!view.clients.length && !view.dropped.length && !view.unmatched) return <p className="client-note">No clients to show.</p>;
+  const notice = listSet ? null : <p className="client-note" role="note">No client list is set (PLANE_CLIENTS in Render), so names are only guessed from titles that contain {"<>"} or MOM.</p>;
+  if (!view.clients.length && !view.dropped.length && !view.unmatched) return <>{notice}<p className="client-note">No clients to show.</p></>;
 
   const choose = (funnel: "sales" | "service") => (step: string) =>
     setChoice(current => (current?.funnel === funnel && current.step === step ? null : { funnel, step }));
@@ -90,6 +91,7 @@ export function ClientsTab<T extends Item>({ issues, status, hrefFor }: {
 
   return (
     <div>
+      {notice}
       <div className="funnels">
         <Funnel title="Sales funnel" note="Sales clients, each at its furthest stage. Stages from titles are marked suggested."
           rows={view.salesFunnel.map(s => ({ step: s.stage, count: s.clients.length }))}

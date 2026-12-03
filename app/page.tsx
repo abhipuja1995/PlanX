@@ -249,6 +249,12 @@ function IssueRow({ issue, children, showOverdue, showCycleEnd = false, depth = 
             </div>
           </div>
         </td>
+        {/* Client (Sales & Client Service only; specs/features/client-names) */}
+        <td style={{ ...td, fontSize: "0.82rem" }}>
+          {issue.client
+            ? <span style={issue.client_confirmed ? undefined : { color: "var(--text-secondary)", fontStyle: "italic" }} title={issue.client_confirmed ? undefined : "Guessed from the title"}>{issue.client}</span>
+            : <span style={{ color: "var(--text-secondary)" }}>—</span>}
+        </td>
         {/* State */}
         <td style={td}>
           <span style={{ display: "flex", alignItems: "center", gap: 6, whiteSpace: "nowrap" }}>
@@ -331,6 +337,7 @@ function IssueTable({ issues, allIssues, showOverdue, flat = false, showCycleEnd
         <thead>
           <tr style={{ borderBottom: "1px solid var(--border-glass)", background: "var(--inset-40)" }}>
             <th style={th}>Issue</th>
+            <th style={th}>Client</th>
             <th style={th}>State</th>
             <th style={th}>Priority</th>
             <th style={th}>Assignee</th>
@@ -1514,6 +1521,7 @@ export default function PlaneDashboard() {
   const [enriching, setEnriching] = useState(false);
   const [cycleFailed, setCycleFailed] = useState(false);
   const [clientDataIncomplete, setClientDataIncomplete] = useState(false);
+  const [clientListSet, setClientListSet] = useState(true); // true until the server says otherwise, so no warning flashes
   const [staleSince, setStaleSince] = useState<string | null>(null); // set while Plane is busy and older data is shown
   // Whether to show the tab only; the server checks again before giving any data.
   const [healthAllowed, setHealthAllowed] = useState(false);
@@ -1554,6 +1562,7 @@ export default function PlaneDashboard() {
         if (stale()) return;
         if (data.error) throw new Error(data.error);
         setIssues(data.issues);
+        setClientListSet(data.clientListSet !== false);
         setLoading(false);
         setRefreshing(false);
         setStaleSince(data.stale ? data.readAt : null);
@@ -1751,7 +1760,7 @@ export default function PlaneDashboard() {
 
       {/* keyed by view: AI text from one view can never show under another, even if it arrives late */}
       {!loading && !error && activeTab === "insights" && <InsightsTab key={view} issues={scoped} subTab={insightsSubTab} setSubTab={setInsightsSubTab}
-        clients={view === "sales" ? <ClientsTab issues={scoped} status={cycleStatus === "ready" && clientDataIncomplete ? "unavailable" : cycleStatus} hrefFor={issueUrl} /> : null}
+        clients={view === "sales" ? <ClientsTab listSet={clientListSet} issues={scoped} status={cycleStatus === "ready" && clientDataIncomplete ? "unavailable" : cycleStatus} hrefFor={issueUrl} /> : null}
         health={view === "sales" && healthAllowed ? <ClientHealth /> : null} />}
       {!loading && !error && activeTab === "anomaly"  && <AnomalyTab key={view} issues={workItems} />}
       {!loading && !error && activeTab === "mom" && <RecordList key={`mom-${view}`} kind="mom" items={meetingNotes} hrefFor={issueUrl}

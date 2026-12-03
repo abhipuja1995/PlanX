@@ -1,5 +1,17 @@
 # Changelog
 
+## 2026-12-03
+### Added
+- `Overall` and `Overdue` show a `Client` column, second after `Issue`, for
+  Sales & Client Service tickets.
+- A `Client: <name>` label in Plane sets a ticket's client when its title has no
+  name. See `specs/features/client-names`.
+- The `Clients` view says when no client list is set.
+
+### Changed
+- A client in `PLANE_CLIENTS` is now found anywhere in the title, not only at the
+  start. Other spellings go in the same setting, for example `Name=Spelling`.
+
 ## 2026-11-30
 ### Added
 - `MOM` tab for meeting notes; they are no longer counted as anomalies, on the

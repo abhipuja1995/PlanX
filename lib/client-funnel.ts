@@ -18,14 +18,28 @@ export function parseClients(raw: string | undefined): ListedClient[] {
   });
 }
 
-export function clientOf(title: string, listed: ListedClient[]): { name: string; confirmed: boolean } | null {
-  const text = title.trim(), lower = text.toLowerCase();
-  let best: { name: string; length: number } | null = null;
+// specs/features/client-names: a `Client: <name>` label wins; else a listed spelling anywhere in the title.
+export function clientOf(title: string, listed: ListedClient[], labels: string[] = []): { name: string; confirmed: boolean } | null {
+  const text = title.trim(), lower = text.toLowerCase().replace(/\s+/g, " ");
+  const isWord = (ch: string) => /[a-z0-9]/i.test(ch);
+
+  const tagged = labels.map(l => /^\s*client\s*:\s*(.*\S)/i.exec(l)?.[1].replace(/\s+/g, " ")).find(Boolean);
+  if (tagged) {
+    const same = listed.find(c => c.spellings.some(s => s.toLowerCase() === tagged.toLowerCase()));
+    return { name: same?.name ?? tagged, confirmed: true };
+  }
+
+  let best: { name: string; length: number; at: number } | null = null;
   for (const { name, spellings } of listed) {
     for (const spelling of spellings) {
+      const word = spelling.toLowerCase().replace(/\s+/g, " ");
       // Whole words only, so "Acme" does not claim "Acmeville".
-      const wholeWords = lower.startsWith(spelling.toLowerCase()) && !/[a-z0-9]/i.test(text.charAt(spelling.length));
-      if (wholeWords && spelling.length > (best?.length ?? 0)) best = { name, length: spelling.length };
+      for (let at = lower.indexOf(word); at >= 0; at = lower.indexOf(word, at + 1)) {
+        // Read the neighbours from `lower`: lowercasing can change a text's length, so `text` indexes can shift.
+        if (isWord(lower.charAt(at - 1)) || isWord(lower.charAt(at + word.length))) continue;
+        if (!best || word.length > best.length || (word.length === best.length && at < best.at)) best = { name, length: word.length, at };
+        break; // the first whole-word spot is the nearest the start
+      }
     }
   }
   if (best) return { name: best.name, confirmed: true };

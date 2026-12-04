@@ -1,9 +1,12 @@
+// Product & Development projects (specs/features/product-view-legal-jatayu).
+const PRODUCT_PROJECTS = ["AGENTWORKS", "PLATFORMEN", "LEGAL", "JATAYU"] as const;
+
 // The dashboard's "Workspace" choices. A view only narrows what is shown; it is not access control.
 export const VIEWS = [
   { key: "all",     label: "All",                    projects: null },
   { key: "sales",   label: "Sales & Client Service", projects: ["CLIENTPROJ"] },
   { key: "bugs",    label: "Bugs",                   projects: ["QCRCAFIXES"] },
-  { key: "product", label: "Product & Development",  projects: ["AGENTWORKS", "PLATFORMEN"] },
+  { key: "product", label: "Product & Development",  projects: PRODUCT_PROJECTS },
 ] as const;
 
 export type ViewKey = (typeof VIEWS)[number]["key"];
@@ -23,7 +26,7 @@ export function isBug(i: Kind): boolean {
 }
 
 export function isFeature(i: Kind): boolean {
-  return inProject(i, "AGENTWORKS", "PLATFORMEN") && !isBug(i);
+  return inProject(i, ...PRODUCT_PROJECTS) && !isBug(i);
 }
 
 interface Progress { state_group: string; state_name: string }

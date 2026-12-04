@@ -24,10 +24,11 @@ that every number and list I see is about that area only.
   | All | every project PlanX loads |
   | Sales & Client Service | `CLIENTPROJ` |
   | Bugs | `QCRCAFIXES` |
-  | Product & Development | `AGENTWORKS`, `PLATFORMEN` |
+  | Product & Development | `AGENTWORKS`, `PLATFORMEN`, `LEGAL`, `JATAYU` |
 
   Changed by the owner on 2026-11-28: Platform Engineering (`PLATFORMEN`)
-  replaced Builder, which was removed from the project list.
+  replaced Builder, which was removed from the project list. Changed on
+  2026-12-05: `LEGAL` and `JATAYU` added (`specs/features/product-view-legal-jatayu`).
 
 - The same four tabs in every choice, limited to its projects
 - A bug rule for the Bugs choice

@@ -8,7 +8,7 @@ const issue = (project_identifier, extra = {}) => ({
   state_name: "Doing", priority: "none", assignees: [], created_by: "", cycle: null, modules: [], labels: [],
   ...extra,
 });
-const all = ["CLIENTPROJ", "QCRCAFIXES", "AGENTWORKS", "PLATFORMEN", "OTHER"].map(i => issue(i));
+const all = ["CLIENTPROJ", "QCRCAFIXES", "AGENTWORKS", "PLATFORMEN", "LEGAL", "JATAYU", "OTHER"].map(i => issue(i));
 const ids = list => list.map(i => i.project_identifier);
 
 test("offers the four choices with All first", () => {
@@ -20,7 +20,7 @@ test("each choice keeps only its projects; unmapped projects show in All only", 
   assert.deepEqual(ids(issuesInView(all, "all")), ids(all));
   assert.deepEqual(ids(issuesInView(all, "sales")), ["CLIENTPROJ"]);
   assert.deepEqual(ids(issuesInView(all, "bugs")), ["QCRCAFIXES"]);
-  assert.deepEqual(ids(issuesInView(all, "product")), ["AGENTWORKS", "PLATFORMEN"]);
+  assert.deepEqual(ids(issuesInView(all, "product")), ["AGENTWORKS", "PLATFORMEN", "LEGAL", "JATAYU"]);
 });
 
 test("matches identifiers ignoring case", () => {
@@ -38,9 +38,13 @@ test("a bug is any Bot QC item, or any item labelled Bug", () => {
   assert.equal(isBug(issue("PLATFORMEN")), false);
 });
 
-test("a feature is a non-bug item in Agent Workspace or Platform Engineering", () => {
+test("a feature is a non-bug item in a Product & Development project", () => {
   assert.equal(isFeature(issue("AGENTWORKS")), true);
   assert.equal(isFeature(issue("platformen")), true);
+  assert.equal(isFeature(issue("LEGAL")), true);
+  assert.equal(isFeature(issue("jatayu")), true);
+  assert.equal(isFeature(issue("LEGAL", { labels: ["Bug"] })), false);
+  assert.equal(isBug(issue("JATAYU", { labels: ["Bug"] })), true);
   assert.equal(isFeature(issue("PLATFORMEN", { labels: ["Bug"] })), false);
   assert.equal(isFeature(issue("CLIENTPROJ")), false);
   assert.equal(isFeature(issue("QCRCAFIXES")), false);
@@ -66,9 +70,12 @@ test("each overdue item is in exactly one section, most overdue first", () => {
     item("bug-label", "PLATFORMEN", { due_date: day(-2), labels: ["Bug"] }),
     item("bug-qc", "QCRCAFIXES", { due_date: day(-3) }),
     item("other", "CLIENTPROJ", { due_date: day(-4) }),
+    item("legal-5", "LEGAL", { due_date: day(-5) }),
+    item("jatayu-6", "JATAYU", { due_date: day(-6) }),
+    item("jatayu-bug", "JATAYU", { due_date: day(-7), labels: ["Bug"] }),
   ]);
-  assert.deepEqual(names(split.features), ["feat-9", "feat-1"]);
-  assert.deepEqual(names(split.bugs), ["bug-qc", "bug-label"]);
+  assert.deepEqual(names(split.features), ["feat-9", "jatayu-6", "legal-5", "feat-1"]);
+  assert.deepEqual(names(split.bugs), ["jatayu-bug", "bug-qc", "bug-label"]);
   assert.deepEqual(names(split.other), ["other"]);
 });
 

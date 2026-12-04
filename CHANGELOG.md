@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-05
+### Changed
+- `Product & Development` now also covers the Legal and Jatayu projects, and their
+  late non-bug tickets count as Delayed Features on `Overdue`. See
+  `specs/features/product-view-legal-jatayu`.
+
 ## 2026-12-03
 ### Added
 - `Overall` and `Overdue` show a `Client` column, second after `Issue`, for

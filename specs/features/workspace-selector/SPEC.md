@@ -25,7 +25,6 @@ that every number and list I see is about that area only.
   | Sales & Client Service | `CLIENTPROJ` |
   | Bugs | `QCRCAFIXES` |
   | Product & Development | `AGENTWORKS`, `PLATFORMEN`, `LEGAL`, `JATAYU` |
-  | SaaS Workspace | `SAASWORKSP` (added 2026-12-08, `specs/features/saas-workspace`) |
 
   Changed by the owner on 2026-11-28: Platform Engineering (`PLATFORMEN`)
   replaced Builder, which was removed from the project list. Changed on
@@ -44,7 +43,7 @@ that every number and list I see is about that area only.
 - Plane requests and server routes
 
 ## 5. Functional Requirements
-FR-001: The selector offers the choices above (five since 2026-12-08). PlanX opens on All.
+FR-001: The selector offers the choices above (SaaS was a fifth choice on 2026-12-08 and moved to the Project filter the same day). PlanX opens on All.
 FR-002: The choice limits everything computed from issues: lists, tab counts,
 the header total, Anomaly and every Insights view, including AI text and what
 is sent to generate it.

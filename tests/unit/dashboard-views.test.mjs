@@ -11,8 +11,9 @@ const issue = (project_identifier, extra = {}) => ({
 const all = ["CLIENTPROJ", "QCRCAFIXES", "AGENTWORKS", "PLATFORMEN", "LEGAL", "JATAYU", "SAASWORKSP", "OTHER"].map(i => issue(i));
 const ids = list => list.map(i => i.project_identifier);
 
-test("offers the five choices with All first", () => {
-  assert.deepEqual(VIEWS.map(v => v.label), ["All", "Sales & Client Service", "Bugs", "Product & Development", "SaaS Workspace"]);
+test("offers the four choices with All first; SaaS is a Project filter choice, not a workspace", () => {
+  assert.deepEqual(VIEWS.map(v => v.label), ["All", "Sales & Client Service", "Bugs", "Product & Development"]);
+  assert.ok(ids(issuesInView(all, "all")).includes("SAASWORKSP"));
   assert.equal(VIEWS[0].key, "all");
 });
 
@@ -21,8 +22,6 @@ test("each choice keeps only its projects; unmapped projects show in All only", 
   assert.deepEqual(ids(issuesInView(all, "sales")), ["CLIENTPROJ"]);
   assert.deepEqual(ids(issuesInView(all, "bugs")), ["QCRCAFIXES"]);
   assert.deepEqual(ids(issuesInView(all, "product")), ["AGENTWORKS", "PLATFORMEN", "LEGAL", "JATAYU"]);
-  assert.deepEqual(ids(issuesInView(all, "saas")), ["SAASWORKSP"]);
-  assert.equal(issuesInView([issue("saasworksp")], "saas").length, 1);
 });
 
 test("matches identifiers ignoring case", () => {

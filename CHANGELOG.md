@@ -4,9 +4,10 @@
 ### Changed
 - The daily digest now goes out twice a day, at 10:00 AM and 7:00 PM IST, instead
   of once at 8:00 AM. See `specs/features/mailer-twice-daily`.
-- New `SaaS Workspace` choice in the Workspace selector, showing the `SAASWORKSP`
-  project only. Needs `SAASWORKSP` in Render's `PLANE_PROJECT_IDENTIFIERS`; SaaS
-  items then also appear in the daily email. See `specs/features/saas-workspace`.
+- SaaS (`SAASWORKSP`) is a choice in the dashboard's Project filter, not in the
+  Workspace selector (a `SaaS Workspace` choice was added and removed the same day).
+  Needs `SAASWORKSP` in Render's `PLANE_PROJECT_IDENTIFIERS`; SaaS items also appear
+  in All and in the daily email. See `specs/features/saas-workspace`.
 - The mailer workflow now wakes the sleeping site before calling it and retries only
   when the site was not ready (503). The logic moved to
   `scripts/call-mailer.sh`. See `specs/features/mailer-reliable-trigger`.

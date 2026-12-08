@@ -1,7 +1,20 @@
 # FEATURE SPECIFICATION
 
 Status: Approved
-<!-- Approved by the owner on 2026-12-08, with SaaS items in the daily email accepted. -->
+<!-- Approved by the owner on 2026-12-08, with SaaS items in the daily email accepted.
+     Was Done 2026-12-08 (the owner reported `SAASWORKSP` added to Render `PLANE_PROJECT_IDENTIFIERS`;
+     AC-006 taken on the owner's word).
+     Reopened 2026-12-08 at the owner's request ("Remove Saas from workspace and add under project"):
+     see section 16. -->
+
+## 16. Change of 2026-12-08: SaaS moves from the Workspace selector to the Project filter
+- The "SaaS Workspace" choice is removed from the Workspace selector (four choices again).
+  FR-001, FR-002, BR-002, BR-003 and AC-001, AC-002, AC-004 above no longer apply.
+- `SAASWORKSP` stays in the loaded project list, so its items still appear in All, in the
+  daily email, and as a choice in the dashboard's **Project** filter (built from the loaded items).
+- Late non-bug SaaS items stay in the "other" group of Overdue (no Delayed Features rule for them).
+- New AC-007: no Workspace choice is named "SaaS Workspace"; All still contains `SAASWORKSP` items.
+- Done again when AC-007 is verified and the Project filter lists SaaS on the live site.
 
 ## 1. Feature Name
 SaaS Workspace choice in the Workspace selector

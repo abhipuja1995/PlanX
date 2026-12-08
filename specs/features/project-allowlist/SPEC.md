@@ -33,7 +33,8 @@ FR-001: `PLANE_PROJECT_IDENTIFIERS` holds a comma-separated list of project
 identifiers. Initial value: `CLIENTPROJ,QCRCAFIXES,AGENTWORKS,BUILDER`.
 Changed by the owner on 2026-11-28 to
 `CLIENTPROJ,QCRCAFIXES,AGENTWORKS,PLATFORMEN,LEGAL,JATAYU` (`BUILDER` removed;
-`SAASWORKSP` stays excluded). Where the acceptance criteria say "four
+`SAASWORKSP` stayed excluded). Changed on 2026-12-08: `SAASWORKSP` is added to the
+list (`specs/features/saas-workspace`). Where the acceptance criteria say "four
 projects", read "the listed projects".
 FR-002: Both routes keep only listed projects, using one shared function.
 FR-003: Filtering happens before any per-project request to Plane.

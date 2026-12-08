@@ -8,11 +8,11 @@ const issue = (project_identifier, extra = {}) => ({
   state_name: "Doing", priority: "none", assignees: [], created_by: "", cycle: null, modules: [], labels: [],
   ...extra,
 });
-const all = ["CLIENTPROJ", "QCRCAFIXES", "AGENTWORKS", "PLATFORMEN", "LEGAL", "JATAYU", "OTHER"].map(i => issue(i));
+const all = ["CLIENTPROJ", "QCRCAFIXES", "AGENTWORKS", "PLATFORMEN", "LEGAL", "JATAYU", "SAASWORKSP", "OTHER"].map(i => issue(i));
 const ids = list => list.map(i => i.project_identifier);
 
-test("offers the four choices with All first", () => {
-  assert.deepEqual(VIEWS.map(v => v.label), ["All", "Sales & Client Service", "Bugs", "Product & Development"]);
+test("offers the five choices with All first", () => {
+  assert.deepEqual(VIEWS.map(v => v.label), ["All", "Sales & Client Service", "Bugs", "Product & Development", "SaaS Workspace"]);
   assert.equal(VIEWS[0].key, "all");
 });
 
@@ -21,6 +21,8 @@ test("each choice keeps only its projects; unmapped projects show in All only", 
   assert.deepEqual(ids(issuesInView(all, "sales")), ["CLIENTPROJ"]);
   assert.deepEqual(ids(issuesInView(all, "bugs")), ["QCRCAFIXES"]);
   assert.deepEqual(ids(issuesInView(all, "product")), ["AGENTWORKS", "PLATFORMEN", "LEGAL", "JATAYU"]);
+  assert.deepEqual(ids(issuesInView(all, "saas")), ["SAASWORKSP"]);
+  assert.equal(issuesInView([issue("saasworksp")], "saas").length, 1);
 });
 
 test("matches identifiers ignoring case", () => {
@@ -73,10 +75,12 @@ test("each overdue item is in exactly one section, most overdue first", () => {
     item("legal-5", "LEGAL", { due_date: day(-5) }),
     item("jatayu-6", "JATAYU", { due_date: day(-6) }),
     item("jatayu-bug", "JATAYU", { due_date: day(-7), labels: ["Bug"] }),
+    item("saas-8", "SAASWORKSP", { due_date: day(-8) }),
+    item("saas-bug", "SAASWORKSP", { due_date: day(-10), labels: ["Bug"] }),
   ]);
   assert.deepEqual(names(split.features), ["feat-9", "jatayu-6", "legal-5", "feat-1"]);
-  assert.deepEqual(names(split.bugs), ["jatayu-bug", "bug-qc", "bug-label"]);
-  assert.deepEqual(names(split.other), ["other"]);
+  assert.deepEqual(names(split.bugs), ["saas-bug", "jatayu-bug", "bug-qc", "bug-label"]);
+  assert.deepEqual(names(split.other), ["saas-8", "other"]); // SaaS late items are ordinary, not Delayed Features
 });
 
 test("due today, no due date, completed and cancelled are not overdue", () => {

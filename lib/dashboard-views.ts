@@ -7,6 +7,7 @@ export const VIEWS = [
   { key: "sales",   label: "Sales & Client Service", projects: ["CLIENTPROJ"] },
   { key: "bugs",    label: "Bugs",                   projects: ["QCRCAFIXES"] },
   { key: "product", label: "Product & Development",  projects: PRODUCT_PROJECTS },
+  { key: "saas",    label: "SaaS Workspace",         projects: ["SAASWORKSP"] }, // specs/features/saas-workspace
 ] as const;
 
 export type ViewKey = (typeof VIEWS)[number]["key"];

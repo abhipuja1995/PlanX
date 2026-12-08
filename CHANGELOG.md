@@ -10,6 +10,8 @@
 - The mailer workflow now wakes the sleeping site before calling it and retries only
   when the site was not ready (503). The logic moved to
   `scripts/call-mailer.sh`. See `specs/features/mailer-reliable-trigger`.
+- The GitHub schedule for the daily digest is removed. cron-job.org now sends it at
+  10:00 AM and 7:00 PM IST; the GitHub workflow is the manual Run button only.
 
 ## 2026-12-05
 ### Changed

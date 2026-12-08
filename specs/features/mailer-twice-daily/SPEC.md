@@ -1,6 +1,8 @@
 # FEATURE SPECIFICATION
 
 Status: Approved
+<!-- Superseded in part on 2026-12-08: the GitHub schedule was removed and cron-job.org now sends at
+10:00 and 19:00 IST (specs/features/mailer-reliable-trigger). -->
 <!-- Approved by the owner on 2026-12-08 ("approve mailer schedule"). Asked for on 2026-12-07: "Yes, please set up a scheduler to automatically send emails twice daily, at 10 AM and 7 PM." -->
 
 ## 1. Feature Name

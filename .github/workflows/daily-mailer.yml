@@ -2,13 +2,11 @@ name: Nirmaan Daily Digest Mailer
 
 # Needs two repository settings: the secret MAILER_SECRET (32+ characters, same as on the server)
 # and the variable MAILER_URL (the site address, such as https://example.onrender.com).
+# No schedule here: cron-job.org sends the digest at 10:00 and 19:00 IST
+# (specs/features/mailer-reliable-trigger). This workflow is the manual Run button only,
+# and every run sends a real digest to the team.
 on:
-  schedule:
-    # 10:00 AM and 7:00 PM IST = 4:30 AM and 1:30 PM UTC (IST is UTC+5:30)
-    - cron: '30 4 * * *'
-    - cron: '30 13 * * *'
   workflow_dispatch:
-    # Allow manual trigger from GitHub Actions UI
 
 jobs:
   send-digest:

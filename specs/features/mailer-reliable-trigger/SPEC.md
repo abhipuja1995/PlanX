@@ -39,6 +39,8 @@ after the security review: a proxy can return 502 or 504 after the mail was queu
 FR-003: The owner sets four cron-job.org jobs (section 9) with failure alerts on.
 FR-004: After the owner confirms one real cron-job.org send arrived, the GitHub
 `schedule:` lines are removed in a separate small change (manual run stays).
+Done on 2026-12-08 at the owner's request ("cron-job.org jobs are set, remove GitHub
+schedule"), before a real cron-job.org send was seen. AC-006 is still open.
 
 ## 6. Business Rules
 BR-001: Times are 10:00 and 19:00 IST. Wake pings run 5 minutes earlier.

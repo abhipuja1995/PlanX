@@ -4,8 +4,9 @@ name: Nirmaan Daily Digest Mailer
 # and the variable MAILER_URL (the site address, such as https://example.onrender.com).
 on:
   schedule:
-    # 8:00 AM IST = 2:30 AM UTC (IST is UTC+5:30)
-    - cron: '30 2 * * *'
+    # 10:00 AM and 7:00 PM IST = 4:30 AM and 1:30 PM UTC (IST is UTC+5:30)
+    - cron: '30 4 * * *'
+    - cron: '30 13 * * *'
   workflow_dispatch:
     # Allow manual trigger from GitHub Actions UI
 

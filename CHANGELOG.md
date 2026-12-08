@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-08
+### Changed
+- The daily digest now goes out twice a day, at 10:00 AM and 7:00 PM IST, instead
+  of once at 8:00 AM. See `specs/features/mailer-twice-daily`.
+
 ## 2026-12-05
 ### Changed
 - `Product & Development` now also covers the Legal and Jatayu projects, and their

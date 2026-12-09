@@ -10,7 +10,7 @@ import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer,
   AreaChart, Area, PieChart, Pie, Cell, RadialBarChart, RadialBar,
 } from "recharts";
-import { VIEWS, issuesInView, projectsInView, isBug, isDone, isOpen, isMeetingNote, isDeprecated, overdueDays, splitOverdue, filterChoices, type ViewKey } from "@/lib/dashboard-views";
+import { VIEWS, issuesInView, projectsInView, applyFilters, isBug, isDone, isOpen, isMeetingNote, isDeprecated, overdueDays, splitOverdue, filterChoices, type ViewKey } from "@/lib/dashboard-views";
 
 interface Issue {
   id: string;
@@ -1614,24 +1614,16 @@ export default function PlaneDashboard() {
   const inView = useMemo(() => issuesInView(issues, view), [issues, view]);
   // Deprecated tickets are taken out here, once, so no list or figure below can include them.
   const scoped = useMemo(() => inView.filter(i => !isDeprecated(i)), [inView]);
-  const deprecated = useMemo(() => inView.filter(isDeprecated), [inView]);
-  const meetingNotes = useMemo(() => scoped.filter(isMeetingNote), [scoped]);
-  const workItems = useMemo(() => scoped.filter(i => !isMeetingNote(i)), [scoped]); // what anomalies are checked on
-  const choices = useMemo(() => filterChoices(scoped, projectsInView(knownProjects, view)), [scoped, knownProjects, view]);
-
-  const filtered = useMemo(() => {
-    let list = scoped;
-    if (fProjects.length)   list = list.filter(i => fProjects.includes(i.project_id));
-    if (fCreatedBys.length) list = list.filter(i => fCreatedBys.includes(i.created_by));
-    if (fAssignees.length)  list = list.filter(i => i.assignees.some(a => fAssignees.includes(a)));
-    if (fModules.length)    list = list.filter(i => i.modules.some(m => fModules.includes(m)));
-    if (fCycles.length)     list = list.filter(i => i.cycle && fCycles.includes(i.cycle));
-    if (fPriorities.length) list = list.filter(i => fPriorities.includes(i.priority));
-    if (fStates.length)     list = list.filter(i => fStates.includes(i.state_name));
-    if (fDateFrom)          list = list.filter(i => !!i.created_at && i.created_at.slice(0, 10) >= fDateFrom);
-    if (fDateTo)            list = list.filter(i => !!i.created_at && i.created_at.slice(0, 10) <= fDateTo);
-    return list;
-  }, [scoped, fProjects, fCreatedBys, fAssignees, fModules, fCycles, fPriorities, fStates, fDateFrom, fDateTo]);
+  // The dashboard filters narrow once, here, before the split into tabs: every tab reads these (specs/features/filters-all-tabs).
+  const filterValues = useMemo(() => ({ projects: fProjects, createdBys: fCreatedBys, assignees: fAssignees, modules: fModules, cycles: fCycles, priorities: fPriorities, states: fStates, dateFrom: fDateFrom, dateTo: fDateTo }),
+    [fProjects, fCreatedBys, fAssignees, fModules, fCycles, fPriorities, fStates, fDateFrom, fDateTo]);
+  const filteredInView = useMemo(() => applyFilters(inView, filterValues), [inView, filterValues]);
+  const filtered = useMemo(() => filteredInView.filter(i => !isDeprecated(i)), [filteredInView]);
+  const deprecated = useMemo(() => filteredInView.filter(isDeprecated), [filteredInView]);
+  const meetingNotes = useMemo(() => filtered.filter(isMeetingNote), [filtered]);
+  const workItems = useMemo(() => filtered.filter(i => !isMeetingNote(i)), [filtered]); // what anomalies are checked on
+  // Choices come from everything in the Workspace, so the Deprecated tab has options too.
+  const choices = useMemo(() => filterChoices(inView, projectsInView(knownProjects, view)), [inView, knownProjects, view]);
 
   const overdue = useMemo(() => splitOverdue(filtered), [filtered]);
   // The tab count is what the three overdue sections show, so dashboard filters apply to it too.
@@ -1640,7 +1632,7 @@ export default function PlaneDashboard() {
   const anomalyCount = useMemo(() => workItems.filter(i => !isDone(i) && ANOMALY_TYPES.some(a => a.check(i))).length, [workItems]);
 
   const tabs = [
-    { key: "overall"  as const, label: "Overall",  count: scoped.length },
+    { key: "overall"  as const, label: "Overall",  count: filtered.length },
     { key: "overdue"  as const, label: "Overdue",  count: overdueCount },
     { key: "anomaly"  as const, label: "Anomaly",  count: anomalyCount },
     { key: "insights" as const, label: "Insights", count: null },
@@ -1648,7 +1640,7 @@ export default function PlaneDashboard() {
     { key: "deprecated" as const, label: "Deprecated", count: deprecated.length },
   ];
 
-  const showFilters = activeTab === "overall" || activeTab === "overdue";
+  const showFilters = true; // every tab (specs/features/filters-all-tabs)
 
   return (
     <main style={{ padding: "2rem", minHeight: "100vh" }}>
@@ -1761,8 +1753,8 @@ export default function PlaneDashboard() {
       {loading && <div style={{ background: "var(--bg-card)", border: "1px solid var(--border-glass)", borderRadius: 12, padding: "3rem", textAlign: "center", color: "var(--text-secondary)" }}>Loading issues from Plane…</div>}
 
       {/* keyed by view: AI text from one view can never show under another, even if it arrives late */}
-      {!loading && !error && activeTab === "insights" && <InsightsTab key={view} issues={scoped} subTab={insightsSubTab} setSubTab={setInsightsSubTab}
-        clients={view === "sales" ? <ClientsTab listSet={clientListSet} issues={scoped} status={cycleStatus === "ready" && clientDataIncomplete ? "unavailable" : cycleStatus} hrefFor={issueUrl} /> : null}
+      {!loading && !error && activeTab === "insights" && <InsightsTab key={`${view}|${JSON.stringify(filterValues)}`} issues={filtered} subTab={insightsSubTab} setSubTab={setInsightsSubTab}
+        clients={view === "sales" ? <ClientsTab listSet={clientListSet} issues={filtered} status={cycleStatus === "ready" && clientDataIncomplete ? "unavailable" : cycleStatus} hrefFor={issueUrl} /> : null}
         health={view === "sales" && healthAllowed ? <ClientHealth /> : null} />}
       {!loading && !error && activeTab === "anomaly"  && <AnomalyTab key={view} issues={workItems} />}
       {!loading && !error && activeTab === "mom" && <RecordList key={`mom-${view}`} kind="mom" items={meetingNotes} hrefFor={issueUrl}

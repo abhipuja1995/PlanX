@@ -34,7 +34,8 @@ Each row has the item key and title (linking to Plane), client where known,
 project, state, creator and created date. Newest first.
 FR-003: With no notes in the view, the tab says so.
 FR-004: Notes are left out of the places listed under In Scope.
-FR-005: The dashboard filters do not apply to the `MOM` tab.
+FR-005: ~~The dashboard filters do not apply to the `MOM` tab.~~ Superseded 2026-12-09 by
+`specs/features/filters-all-tabs`: the dashboard filters now apply to the `MOM` tab.
 
 ## 6. Business Rules
 BR-001: Nothing changes in Plane.

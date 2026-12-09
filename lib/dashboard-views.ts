@@ -92,6 +92,26 @@ interface FilterableIssue {
 
 const unique = (values: string[]) => Array.from(new Set(values.filter(Boolean)));
 
+export interface DashboardFilters {
+  projects: string[]; createdBys: string[]; assignees: string[]; modules: string[]; cycles: string[];
+  priorities: string[]; states: string[]; dateFrom: string; dateTo: string;
+}
+
+// One place for the dashboard filters, so every tab narrows the same way (specs/features/filters-all-tabs).
+export function applyFilters<T extends FilterableIssue & { created_at?: string | null }>(issues: T[], f: DashboardFilters): T[] {
+  let list = issues;
+  if (f.projects.length)   list = list.filter(i => f.projects.includes(i.project_id));
+  if (f.createdBys.length) list = list.filter(i => f.createdBys.includes(i.created_by));
+  if (f.assignees.length)  list = list.filter(i => i.assignees.some(a => f.assignees.includes(a)));
+  if (f.modules.length)    list = list.filter(i => i.modules.some(m => f.modules.includes(m)));
+  if (f.cycles.length)     list = list.filter(i => i.cycle && f.cycles.includes(i.cycle));
+  if (f.priorities.length) list = list.filter(i => f.priorities.includes(i.priority));
+  if (f.states.length)     list = list.filter(i => f.states.includes(i.state_name));
+  if (f.dateFrom)          list = list.filter(i => !!i.created_at && i.created_at.slice(0, 10) >= f.dateFrom);
+  if (f.dateTo)            list = list.filter(i => !!i.created_at && i.created_at.slice(0, 10) <= f.dateTo);
+  return list;
+}
+
 interface KnownProject { id: string; name: string; identifier?: string }
 
 // Allowed projects of the chosen Workspace, from /api/issues `filters.projects` (specs/features/project-filter-all-projects).

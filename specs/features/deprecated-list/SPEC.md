@@ -35,8 +35,9 @@ FR-003: The tab shows those of the chosen workspace view, with a count. Each row
 has the ticket key and title (linking to Plane), project, creator, assignee,
 created date and last updated date. Most recently updated first.
 FR-004: With none in the view, the tab says so.
-FR-005: A search box in the tab filters the list by key or title. The dashboard
-filters do not apply there.
+FR-005: A search box in the tab filters the list by key or title. ~~The dashboard
+filters do not apply there.~~ Superseded 2026-12-09 by `specs/features/filters-all-tabs`:
+the dashboard filters now apply to this tab too, and the search narrows further.
 
 ## 6. Business Rules
 BR-001: Only the Plane state decides. A title or label that mentions

@@ -1,7 +1,7 @@
 // Run: node --test tests/*/*.test.mjs   (Node 22.18+ / 23.6+ loads the .ts import directly)
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { VIEWS, issuesInView, isBug, isFeature, isOpen, splitOverdue, filterChoices, projectsInView } from "../../lib/dashboard-views.ts";
+import { VIEWS, issuesInView, isBug, isFeature, isOpen, splitOverdue, filterChoices, projectsInView, applyFilters, isDeprecated } from "../../lib/dashboard-views.ts";
 
 const issue = (project_identifier, extra = {}) => ({
   project_identifier, project_id: "id-" + project_identifier, project_name: "Name " + project_identifier,
@@ -132,6 +132,38 @@ test("Project filter lists every project of the Workspace, even with no issues (
   assert.deepEqual(filterChoices([issue("AGENTWORKS")]).projects, [{ id: "id-AGENTWORKS", name: "Name AGENTWORKS" }]);
   // matching ignores case
   assert.equal(projectsInView([{ id: "x", name: "X", identifier: "qcrcafixes" }], "bugs").length, 1);
+});
+
+const noFilters = { projects: [], createdBys: [], assignees: [], modules: [], cycles: [], priorities: [], states: [], dateFrom: "", dateTo: "" };
+
+test("applyFilters: no filter keeps everything; each filter narrows (filters-all-tabs)", () => {
+  const items = [
+    issue("CLIENTPROJ", { assignees: ["Asha"], created_by: "Ravi", cycle: "C1", modules: ["M1"], priority: "low", state_name: "Todo", created_at: "2026-12-01T10:00:00Z" }),
+    issue("AGENTWORKS", { assignees: ["Bo"], created_by: "Sam", cycle: null, modules: [], priority: "urgent", state_name: "Done", created_at: "2026-12-05T10:00:00Z" }),
+  ];
+  const names = list => list.map(i => i.project_identifier);
+  assert.deepEqual(names(applyFilters(items, noFilters)), ["CLIENTPROJ", "AGENTWORKS"]);
+  assert.deepEqual(names(applyFilters(items, { ...noFilters, projects: ["id-AGENTWORKS"] })), ["AGENTWORKS"]);
+  assert.deepEqual(names(applyFilters(items, { ...noFilters, createdBys: ["Ravi"] })), ["CLIENTPROJ"]);
+  assert.deepEqual(names(applyFilters(items, { ...noFilters, assignees: ["Bo"] })), ["AGENTWORKS"]);
+  assert.deepEqual(names(applyFilters(items, { ...noFilters, modules: ["M1"] })), ["CLIENTPROJ"]);
+  assert.deepEqual(names(applyFilters(items, { ...noFilters, cycles: ["C1"] })), ["CLIENTPROJ"]);
+  assert.deepEqual(names(applyFilters(items, { ...noFilters, priorities: ["urgent"] })), ["AGENTWORKS"]);
+  assert.deepEqual(names(applyFilters(items, { ...noFilters, states: ["Done"] })), ["AGENTWORKS"]);
+  assert.deepEqual(names(applyFilters(items, { ...noFilters, dateFrom: "2026-12-03" })), ["AGENTWORKS"]);
+  assert.deepEqual(names(applyFilters(items, { ...noFilters, dateTo: "2026-12-03" })), ["CLIENTPROJ"]);
+  assert.deepEqual(names(applyFilters(items, { ...noFilters, projects: ["id-CLIENTPROJ"], states: ["Done"] })), []);
+});
+
+test("filtering before the Deprecated/MOM split keeps those tabs filtered and in place (BR-002)", () => {
+  const items = [
+    issue("CLIENTPROJ", { state_name: "Deprecated" }),
+    issue("AGENTWORKS", { state_name: "Deprecated" }),
+    issue("AGENTWORKS"),
+  ];
+  const filtered = applyFilters(items, { ...noFilters, projects: ["id-AGENTWORKS"] });
+  assert.equal(filtered.filter(isDeprecated).length, 1);
+  assert.equal(filtered.filter(i => !isDeprecated(i)).length, 1);
 });
 
 test("Platform Engineering replaced Builder in Product & Development", () => {

@@ -2,6 +2,9 @@
 
 ## 2026-12-09
 ### Changed
+- The dashboard filters (Project, Created by, Assignee, Module, Cycle, Priority, State,
+  Created from/to) now apply on every tab, not just Overall and Overdue, and every tab
+  count follows them. See `specs/features/filters-all-tabs`.
 - The Project filter now lists every project of the chosen Workspace, even one with no
   issues (it was built from loaded issues only, so an empty project never appeared).
   `/api/issues` adds each project's `identifier`. See `specs/features/project-filter-all-projects`.

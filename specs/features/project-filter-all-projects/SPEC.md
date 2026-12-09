@@ -32,6 +32,9 @@ in, so that I can see a project exists even when it has no issues yet.
 FR-001: Project filter options = allowed projects in the chosen Workspace, de-duplicated by id.
 FR-002: Choosing a project with no issues shows the existing empty messages.
 FR-003: Projects that do have issues behave exactly as today.
+FR-004 (added 2026-12-09 after the owner's screenshot): the filter dropdown is tall enough to show
+at least ten options without scrolling (it was 220 px, six rows, with a hidden scrollbar on Mac,
+so later projects such as SaaS Workspace looked missing). Applies to all seven filters.
 
 ## 6. Business Rules
 BR-001: Workspace membership is by identifier, ignoring case (same rule as `issuesInView`).

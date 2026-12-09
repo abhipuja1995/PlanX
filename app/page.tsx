@@ -169,7 +169,7 @@ function MultiSelect({ label, selected, options, onChange }: {
         <span style={{ fontSize: "0.6rem", opacity: 1 }}>▼</span>
       </button>
       {open && (
-        <div style={{ position: "absolute", top: "100%", left: 0, zIndex: 100, background: "var(--surface)", border: "1px solid var(--border-glass)", borderRadius: 8, minWidth: "100%", maxHeight: 220, overflowY: "auto", marginTop: 4, boxShadow: "0 8px 24px var(--shadow)" }}>
+        <div style={{ position: "absolute", top: "100%", left: 0, zIndex: 100, background: "var(--surface)", border: "1px solid var(--border-glass)", borderRadius: 8, minWidth: "100%", maxHeight: 420, overflowY: "auto", marginTop: 4, boxShadow: "0 8px 24px var(--shadow)" }}>
           {selected.length > 0 && (
             <button onClick={() => onChange([])} style={{ width: "100%", padding: "6px 12px", background: "none", border: "none", borderBottom: "1px solid var(--border-glass)", color: "var(--c-red-500)", fontSize: "0.78rem", cursor: "pointer", textAlign: "left" }}>
               Clear

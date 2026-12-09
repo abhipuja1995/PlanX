@@ -92,10 +92,21 @@ interface FilterableIssue {
 
 const unique = (values: string[]) => Array.from(new Set(values.filter(Boolean)));
 
-export function filterChoices(issues: FilterableIssue[]) {
+interface KnownProject { id: string; name: string; identifier?: string }
+
+// Allowed projects of the chosen Workspace, from /api/issues `filters.projects` (specs/features/project-filter-all-projects).
+export function projectsInView<T extends KnownProject>(projects: T[], view: ViewKey): T[] {
+  const wanted: readonly string[] | null = VIEWS.find(v => v.key === view)!.projects;
+  return wanted ? projects.filter(p => wanted.includes((p.identifier ?? "").toUpperCase())) : projects;
+}
+
+// `known` lists projects even when they have no issues; projects found in `issues` are always kept too.
+export function filterChoices(issues: FilterableIssue[], known: KnownProject[] = []) {
   const priorities = new Set(issues.map(i => i.priority));
+  const projects = new Map<string, string>(known.map(p => [p.id, p.name]));
+  issues.forEach(i => projects.set(i.project_id, i.project_name));
   return {
-    projects: Array.from(new Map(issues.map(i => [i.project_id, i.project_name])), ([id, name]) => ({ id, name })),
+    projects: Array.from(projects, ([id, name]) => ({ id, name })),
     members: unique(issues.flatMap(i => [...i.assignees, i.created_by])),
     states: unique(issues.map(i => i.state_name)),
     priorities: ["urgent", "high", "medium", "low", "none"].filter(p => priorities.has(p)),

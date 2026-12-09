@@ -10,7 +10,7 @@ import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer,
   AreaChart, Area, PieChart, Pie, Cell, RadialBarChart, RadialBar,
 } from "recharts";
-import { VIEWS, issuesInView, isBug, isDone, isOpen, isMeetingNote, isDeprecated, overdueDays, splitOverdue, filterChoices, type ViewKey } from "@/lib/dashboard-views";
+import { VIEWS, issuesInView, projectsInView, isBug, isDone, isOpen, isMeetingNote, isDeprecated, overdueDays, splitOverdue, filterChoices, type ViewKey } from "@/lib/dashboard-views";
 
 interface Issue {
   id: string;
@@ -1521,6 +1521,7 @@ export default function PlaneDashboard() {
   const [enriching, setEnriching] = useState(false);
   const [cycleFailed, setCycleFailed] = useState(false);
   const [clientDataIncomplete, setClientDataIncomplete] = useState(false);
+  const [knownProjects, setKnownProjects] = useState<{ id: string; name: string; identifier?: string }[]>([]); // every allowed project, even with no issues
   const [clientListSet, setClientListSet] = useState(true); // true until the server says otherwise, so no warning flashes
   const [staleSince, setStaleSince] = useState<string | null>(null); // set while Plane is busy and older data is shown
   // Whether to show the tab only; the server checks again before giving any data.
@@ -1562,6 +1563,7 @@ export default function PlaneDashboard() {
         if (stale()) return;
         if (data.error) throw new Error(data.error);
         setIssues(data.issues);
+        setKnownProjects(data.filters?.projects ?? []);
         setClientListSet(data.clientListSet !== false);
         setLoading(false);
         setRefreshing(false);
@@ -1615,7 +1617,7 @@ export default function PlaneDashboard() {
   const deprecated = useMemo(() => inView.filter(isDeprecated), [inView]);
   const meetingNotes = useMemo(() => scoped.filter(isMeetingNote), [scoped]);
   const workItems = useMemo(() => scoped.filter(i => !isMeetingNote(i)), [scoped]); // what anomalies are checked on
-  const choices = useMemo(() => filterChoices(scoped), [scoped]);
+  const choices = useMemo(() => filterChoices(scoped, projectsInView(knownProjects, view)), [scoped, knownProjects, view]);
 
   const filtered = useMemo(() => {
     let list = scoped;

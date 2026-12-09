@@ -171,7 +171,7 @@ export async function GET(req: Request) {
         clientDataIncomplete,
         clientListSet: listedClients.length > 0,
         filters: {
-          projects: projects.map((p: any) => ({ id: p.id, name: p.name })),
+          projects: projects.map((p: any) => ({ id: p.id, name: p.name, identifier: p.identifier })),
           members: Array.from(memberSet.keys()),
           states: Array.from(stateSet.entries()).map(([id, name]) => ({ id, name })),
           priorities: ["urgent", "high", "medium", "low", "none"],

@@ -1,7 +1,7 @@
 // Run: node --test tests/*/*.test.mjs   (Node 22.18+ / 23.6+ loads the .ts import directly)
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { VIEWS, issuesInView, isBug, isFeature, isOpen, splitOverdue, filterChoices } from "../../lib/dashboard-views.ts";
+import { VIEWS, issuesInView, isBug, isFeature, isOpen, splitOverdue, filterChoices, projectsInView } from "../../lib/dashboard-views.ts";
 
 const issue = (project_identifier, extra = {}) => ({
   project_identifier, project_id: "id-" + project_identifier, project_name: "Name " + project_identifier,
@@ -118,6 +118,20 @@ test("filter choices come only from the given issues, without blanks or repeats"
     cycles: ["C1"],
     modules: ["M1"],
   });
+});
+
+test("Project filter lists every project of the Workspace, even with no issues (project-filter-all-projects)", () => {
+  const known = ["CLIENTPROJ", "AGENTWORKS", "SAASWORKSP"].map(i => ({ id: `id-${i}`, name: `Name ${i}`, identifier: i }));
+  // AC-001: SaaS has no issues but is listed in All; AC-003: a project with issues is listed once
+  const inAll = filterChoices([issue("AGENTWORKS")], projectsInView(known, "all")).projects;
+  assert.deepEqual(inAll.map(p => p.id), ["id-CLIENTPROJ", "id-AGENTWORKS", "id-SAASWORKSP"]);
+  // AC-002: in a Workspace, only that Workspace's projects
+  assert.deepEqual(projectsInView(known, "product").map(p => p.id), ["id-AGENTWORKS"]);
+  assert.deepEqual(projectsInView(known, "sales").map(p => p.id), ["id-CLIENTPROJ"]);
+  // an old reply without projects falls back to the issues
+  assert.deepEqual(filterChoices([issue("AGENTWORKS")]).projects, [{ id: "id-AGENTWORKS", name: "Name AGENTWORKS" }]);
+  // matching ignores case
+  assert.equal(projectsInView([{ id: "x", name: "X", identifier: "qcrcafixes" }], "bugs").length, 1);
 });
 
 test("Platform Engineering replaced Builder in Product & Development", () => {

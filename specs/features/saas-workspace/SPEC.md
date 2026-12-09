@@ -1,7 +1,8 @@
 # FEATURE SPECIFICATION
 
-Status: Approved
-<!-- Approved by the owner on 2026-12-08, with SaaS items in the daily email accepted.
+Status: Done
+<!-- Done again 2026-12-08: the owner confirmed SaaS shows in the live Project filter (AC-007, on the owner's word).
+     Approved by the owner on 2026-12-08, with SaaS items in the daily email accepted.
      Was Done 2026-12-08 (the owner reported `SAASWORKSP` added to Render `PLANE_PROJECT_IDENTIFIERS`;
      AC-006 taken on the owner's word).
      Reopened 2026-12-08 at the owner's request ("Remove Saas from workspace and add under project"):

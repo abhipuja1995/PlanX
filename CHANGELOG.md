@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-09
+### Changed
+- The Project filter now lists every project of the chosen Workspace, even one with no
+  issues (it was built from loaded issues only, so an empty project never appeared).
+  `/api/issues` adds each project's `identifier`. See `specs/features/project-filter-all-projects`.
+
 ## 2026-12-08
 ### Changed
 - The daily digest now goes out twice a day, at 10:00 AM and 7:00 PM IST, instead

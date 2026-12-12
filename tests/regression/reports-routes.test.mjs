@@ -45,8 +45,8 @@ beforeEach(() => {
   globalThis.fetch = async (url, init = {}) => {
     const u = String(url);
     if (u === "https://api.brevo.com/v3/smtp/email") { brevoPosts.push(JSON.parse(init.body)); return Response.json({ messageId: "1" }); }
-    if (u.startsWith("https://api.brevo.com/v3/smtp/emails?")) {
-      return brevoList.status === 200 ? Response.json({ transactionalEmails: brevoList.mails }) : new Response("no", { status: brevoList.status });
+    if (u.startsWith("https://api.brevo.com/v3/smtp/statistics/events?")) {
+      return brevoList.status === 200 ? Response.json({ events: brevoList.mails }) : new Response("no", { status: brevoList.status });
     }
     assert.ok(u.startsWith("http://plane.test/"), `unexpected host: ${u}`);
     const path = new URL(u).pathname;
@@ -115,6 +115,10 @@ test("catch-up AC-003: if Brevo's list cannot be read, every route answers 502 a
   }
   await new Promise(r => setTimeout(r, 100));
   assert.equal(brevoPosts.length, 0);
+  // AC-005 of specs/bugs/catchup-brevo-list: the log says why (status only), never an address.
+  const stops = sentLog.filter(l => l.includes("catch-up stopped"));
+  assert.equal(stops.length, 3);
+  assert.ok(stops.every(l => l.includes("Brevo 401") && !l.includes("@")));
 });
 
 test("catch-up AC-001 and AC-002 (daily mailer): a normal run sends everything; a catch-up skips who already has the mail", async () => {

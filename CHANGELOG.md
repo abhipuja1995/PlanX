@@ -1,6 +1,11 @@
 # Changelog
 
 ## 2026-12-12
+### Fixed
+- Catch-up mode answered 502 on its first live run: it asked Brevo's `/smtp/emails` list with no
+  filter, which Brevo requires. It now reads `/smtp/statistics/events`, every mail is sent with its
+  kind as a Brevo tag, it refuses when mails exist but none carries a kind, and the log now says
+  why it stopped (status only). See `specs/bugs/catchup-brevo-list`.
 ### Added
 - Weekly report email (`GET /api/weekly`): team summary, a created-and-closed chart for the
   week, everyone's assigned/open/delayed/closed bars, week against last week and month to

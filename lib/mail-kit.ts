@@ -60,6 +60,7 @@ export async function sendOne(cfg: MailConfig, job: MailJob, deps: Deps = {}): P
         replyTo: { email: cfg.replyTo },
         subject: job.subject,
         htmlContent: job.html,
+        tags: [job.kind], // read back by the catch-up: Brevo's event list may leave the subject out
       }),
     });
     if (res.ok) return;
@@ -68,18 +69,17 @@ export async function sendOne(cfg: MailConfig, job: MailJob, deps: Deps = {}): P
   }
 }
 
-export interface SentMail { email: string; subject: string; at: number }
+export interface SentMail { email: string; subject: string; tag: string; event: string; at: number }
 
-// Brevo's list of mails sent in the last four hours (newest first, first 500).
-export async function recentMails(cfg: MailConfig, now: Date, deps: Deps = {}): Promise<SentMail[]> {
+// Brevo's events of the last two days (newest first). /smtp/emails is not used: it needs an email,
+// template or message filter. Events carry no required subject, so the kind is read from the tag.
+export async function recentMails(cfg: MailConfig, deps: Deps = {}): Promise<SentMail[]> {
   const doFetch = deps.fetch ?? fetch;
-  const day = (ms: number) => new Date(ms).toISOString().slice(0, 10);
-  const url = `https://api.brevo.com/v3/smtp/emails?startDate=${day(now.getTime() - CATCHUP_WINDOW_MS)}&endDate=${day(now.getTime())}&sort=desc&limit=500`;
-  const res = await doFetch(url, { headers: { "api-key": cfg.brevoKey, accept: "application/json" } });
+  const res = await doFetch("https://api.brevo.com/v3/smtp/statistics/events?days=2&sort=desc&limit=2500", { headers: { "api-key": cfg.brevoKey, accept: "application/json" } });
   if (!res.ok) throw new Error(`Brevo ${res.status}`);
   const body = await res.json().catch(() => null);
-  if (!body || !Array.isArray(body.transactionalEmails)) throw new Error("Brevo list unreadable");
-  return body.transactionalEmails.map((m: any) => ({ email: String(m.email ?? "").toLowerCase(), subject: String(m.subject ?? ""), at: Date.parse(m.date) }));
+  if (!body || !Array.isArray(body.events)) throw new Error("Brevo list unreadable");
+  return body.events.map((m: any) => ({ email: String(m.email ?? "").toLowerCase(), subject: String(m.subject ?? ""), tag: String(m.tag ?? ""), event: String(m.event ?? ""), at: Date.parse(m.date) }));
 }
 
 export function kindOf(subject: string): Kind | null {
@@ -87,10 +87,14 @@ export function kindOf(subject: string): Kind | null {
   return (Object.keys(KIND) as Kind[]).find(k => words.startsWith(KIND[k])) ?? null;
 }
 
+const FAILED = new Set(["blocked", "invalid", "error"]);
+const mailKind = (m: SentMail): Kind | null =>
+  (Object.keys(KIND) as Kind[]).find(k => m.tag.split(",").map(t => t.trim()).includes(k)) ?? kindOf(m.subject);
+const inWindow = (sent: SentMail[], now: Date) => sent.filter(m => m.at >= now.getTime() - CATCHUP_WINDOW_MS && m.at <= now.getTime() + 60_000);
+
 // Keeps only the jobs whose address has no mail of the same kind inside the window.
 export function withoutDone(jobs: MailJob[], sent: SentMail[], now: Date): { send: MailJob[]; skipped: number } {
-  const done = new Set(sent.filter(m => m.at >= now.getTime() - CATCHUP_WINDOW_MS && m.at <= now.getTime() + 60_000)
-    .map(m => `${kindOf(m.subject)}|${m.email.toLowerCase()}`));
+  const done = new Set(inWindow(sent, now).filter(m => !FAILED.has(m.event)).map(m => `${mailKind(m)}|${m.email.toLowerCase()}`));
   const send = jobs.filter(j => !done.has(`${j.kind}|${j.to.toLowerCase()}`));
   return { send, skipped: jobs.length - send.length };
 }
@@ -103,8 +107,11 @@ export async function plan(jobs: MailJob[], opts: { catchup: boolean; cfg: MailC
   if (!opts.catchup) return { send: jobs, skipped: 0 };
   const now = opts.now ?? new Date();
   let sent: SentMail[];
-  try { sent = await recentMails(opts.cfg, now, opts.deps); }
+  try { sent = await recentMails(opts.cfg, opts.deps); }
   catch (err: any) { throw new CatchupError(err?.message ?? "Brevo list unreadable"); }
+  // Mails in the window but none with a kind: sending now could send everything twice.
+  const recent = inWindow(sent, now);
+  if (recent.length && !recent.some(mailKind)) throw new CatchupError("Brevo mails carry no kind");
   return withoutDone(jobs, sent, now);
 }
 

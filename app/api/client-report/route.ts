@@ -50,7 +50,7 @@ export async function GET(req: Request) {
     return NextResponse.json({ ok: true, dryRun: false, queued: send.length, skipped, ...summary });
   } catch (err: any) {
     if (err instanceof CatchupError) {
-      console.error("[client-report] catch-up stopped: Brevo's recent mails could not be read. Nothing sent.");
+      console.error(`[client-report] catch-up stopped: Brevo's recent mails could not be used (${err.message}). Nothing sent.`);
       return NextResponse.json({ error: "Could not read Brevo's recent mails. Nothing sent." }, { status: 502 });
     }
     console.error("[client-report] failed:", err?.name ?? "error"); // the error text can carry Plane data

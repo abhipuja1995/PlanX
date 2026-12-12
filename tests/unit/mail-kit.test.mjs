@@ -16,7 +16,8 @@ const { KIND, kindOf, parseRecipients, isAuthorized, sendOne, recentMails, witho
 const CFG = { brevoKey: "k", fromEmail: "from@example.test", fromName: "N", replyTo: "r@example.test" };
 const NOW = new Date("2026-12-12T04:40:00Z"); // 10:10 IST
 const job = (to, kind) => ({ to, subject: `x ${KIND[kind]}: 1`, html: "<p/>", label: kind, kind });
-const sent = (email, subject, minutesAgo) => ({ email, subject, at: NOW.getTime() - minutesAgo * 60_000 });
+const sent = (email, subject, minutesAgo, tag = "", event = "requests") => ({ email, subject, tag, event, at: NOW.getTime() - minutesAgo * 60_000 });
+const ago = minutes => new Date(NOW.getTime() - minutes * 60_000).toISOString();
 const reply = (status, body = {}) => ({ ok: status >= 200 && status < 300, status, json: async () => body });
 
 test("kinds are read from the words after the emoji", () => {
@@ -51,12 +52,42 @@ test("AC-002: a catch-up run asks Brevo for the last four hours and sends only t
   const urls = [];
   const fetchFn = async url => {
     urls.push(String(url));
-    return reply(200, { transactionalEmails: [{ email: "a@example.test", subject: "🚨 Action Required: 1", date: new Date(NOW.getTime() - 600_000).toISOString() }] });
+    return reply(200, { events: [{ email: "a@example.test", event: "requests", tag: "overdue", date: ago(10) }] });
   };
   const out = await plan([job("a@example.test", "overdue"), job("b@example.test", "overdue")], { catchup: true, cfg: CFG, now: NOW, deps: { fetch: fetchFn } });
   assert.deepEqual(out.send.map(j => j.to), ["b@example.test"]);
   assert.equal(out.skipped, 1);
-  assert.match(urls[0], /startDate=2026-12-12&endDate=2026-12-12&sort=desc&limit=500/);
+  assert.equal(urls[0], "https://api.brevo.com/v3/smtp/statistics/events?days=2&sort=desc&limit=2500"); // no filter needed; /smtp/emails needs one
+});
+
+test("AC-002: the kind comes from the tag, so a mail with no subject still counts; the subject is the fallback", () => {
+  const list = [sent("a@example.test", "", 10, "overdue"), sent("b@example.test", "🚨 Action Required: 1", 10)];
+  const jobs = [job("a@example.test", "overdue"), job("b@example.test", "overdue"), job("c@example.test", "overdue")];
+  assert.deepEqual(withoutDone(jobs, list, NOW).send.map(j => j.to), ["c@example.test"]);
+});
+
+test("AC-004: failed events do not count as sent", () => {
+  const list = [sent("a@example.test", "", 10, "overdue", "blocked"), sent("b@example.test", "", 10, "overdue", "delivered")];
+  const jobs = [job("a@example.test", "overdue"), job("b@example.test", "overdue")];
+  assert.deepEqual(withoutDone(jobs, list, NOW).send.map(j => j.to), ["a@example.test"]);
+});
+
+test("AC-003: mails in the window that cannot be given a kind make catch-up refuse; an empty window sends everything", async () => {
+  const run = events => plan([job("a@example.test", "overdue")], { catchup: true, cfg: CFG, now: NOW, deps: { fetch: async () => reply(200, { events }) } });
+  await assert.rejects(run([{ email: "x@example.test", event: "requests", date: ago(10) }]), CatchupError); // no tag, no subject
+  assert.deepEqual((await run([])).send.map(j => j.to), ["a@example.test"]);
+  assert.deepEqual((await run([{ email: "x@example.test", event: "requests", date: ago(600) }])).send.map(j => j.to), ["a@example.test"]); // too old to matter
+});
+
+test("AC-005: the refusal says why, by status only", async () => {
+  const why = await plan([job("a@example.test", "overdue")], { catchup: true, cfg: CFG, now: NOW, deps: { fetch: async () => reply(400) } }).catch(e => e.message);
+  assert.equal(why, "Brevo 400");
+});
+
+test("AC-002: every mail is sent with its kind as a tag", async () => {
+  let body;
+  await sendOne(CFG, job("a@example.test", "weekly"), { fetch: async (_u, init) => { body = JSON.parse(init.body); return reply(201); } });
+  assert.deepEqual(body.tags, ["weekly"]);
 });
 
 test("AC-003: if the list cannot be read, catch-up refuses and sends nothing", async () => {

@@ -2,13 +2,8 @@
 import { NextResponse } from "next/server";
 import { PlaneClient } from "@/lib/plane-client";
 import { allowedProjects } from "@/lib/project-allowlist";
-import { same } from "@/lib/admin-login";
 import { isMeetingNote } from "@/lib/dashboard-views";
-
-const MIN_SECRET_LENGTH = 32;
-// For every value from Plane or from settings that goes into email HTML.
-const esc = (value: unknown) =>
-  String(value ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
+import { esc, isAuthorized, brevoKeyOk, mailConfig, plan, sendInBackground, CatchupError, KIND, type MailJob } from "@/lib/mail-kit";
 
 const WS  = process.env.PLANE_WORKSPACE_SLUG!;
 const client = new PlaneClient(process.env.PLANE_API_KEY!, process.env.PLANE_BASE_URL!);
@@ -141,16 +136,15 @@ export async function GET(req: Request) {
   const { searchParams } = new URL(req.url);
   // This route is outside the sign-in middleware, so this is its only guard. No usable secret: nobody gets in.
   // Header only: a secret in the address ends up in logs.
-  const secret = process.env.MAILER_SECRET ?? "";
-  if (secret.length < MIN_SECRET_LENGTH || !same(req.headers.get("authorization") ?? "", `Bearer ${secret}`)) {
+  if (!isAuthorized(req.headers.get("authorization"))) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
   const dryRun  = searchParams.get("dry") === "1";
+  const catchup = searchParams.get("catchup") === "1"; // specs/features/mailer-never-missed: send only what is missing
 
-  // Checked before any email is built: fetch's "invalid header value" error repeats the whole key into the log.
-  const brevoKey = (process.env.BREVO_API_KEY ?? "").trim();
-  if (!dryRun && (!brevoKey || /[\0\r\n]/.test(brevoKey))) {
+  const cfg = mailConfig();
+  if (!dryRun && !brevoKeyOk(cfg.brevoKey)) {
     console.error("[mailer] BREVO_API_KEY is missing or has a line break or NUL. Paste the key again as one line.");
     return NextResponse.json({ error: "Mailer failed. See the server log." }, { status: 500 });
   }
@@ -232,31 +226,11 @@ export async function GET(req: Request) {
     // ── 3. Send emails ─────────────────────────────────────────────────────
     const dateStr = new Date().toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
     let queued = 0;
+    let skipped = 0;
     const preview: any[] = [];
 
     if (!dryRun) {
-      const fromEmail = process.env.SMTP_FROM_EMAIL ?? "abhijit.scd@gmail.com";
-      const fromName  = process.env.SMTP_FROM_NAME  ?? "Nirmaan";
-
-      const replyTo = process.env.SMTP_REPLY_TO ?? "abhijit.scd@gmail.com";
-      const brevoSend = async (to: string, subject: string, html: string) => {
-        const res = await fetch("https://api.brevo.com/v3/smtp/email", {
-          method: "POST",
-          headers: { "api-key": brevoKey, "Content-Type": "application/json" },
-          body: JSON.stringify({
-            sender:      { name: fromName, email: fromEmail },
-            to:          [{ email: to }],
-            replyTo:     { email: replyTo },
-            subject,
-            htmlContent: html,
-          }),
-        });
-        // Status only: Brevo's error text can repeat the address.
-        if (!res.ok) throw new Error(`Brevo ${res.status}`);
-      };
-
       // Build all mail jobs upfront
-      type MailJob = { to: string; subject: string; html: string; label: string };
       const jobs: MailJob[] = [];
 
       for (const [, { email, name, issues }] of Object.entries(overdueByAssignee)) {
@@ -267,7 +241,8 @@ export async function GET(req: Request) {
         const urgentNote = urgentCount > 0 ? `, including ${urgentCount} high-priority` : "";
         jobs.push({
           to: email,
-          subject: `🚨 Action Required: ${issues.length} Overdue Issue${issues.length !== 1 ? "s" : ""} Assigned to You${urgentCount > 0 ? ` (${urgentCount} High Priority)` : ""} — ${dateStr}`,
+          kind: "overdue",
+          subject: `🚨 ${KIND.overdue}: ${issues.length} Overdue Issue${issues.length !== 1 ? "s" : ""} Assigned to You${urgentCount > 0 ? ` (${urgentCount} High Priority)` : ""} — ${dateStr}`,
           html: buildHtml({
             recipientName: name,
             introText: `You have <strong style="color:#ef4444">${issues.length} overdue issue${issues.length !== 1 ? "s" : ""}</strong> assigned to you${urgentNote}. These are past their due date and require immediate attention. Please update their status or reach out to your PM today.`,
@@ -290,7 +265,8 @@ export async function GET(req: Request) {
         const detail = parts.length ? ` (${parts.join(", ")})` : "";
         jobs.push({
           to: email,
-          subject: `⚠️ Escalation: ${issues.length} Issue${issues.length !== 1 ? "s" : ""} You Created Have Incomplete Data${detail ? " — Fix Needed" : ""} — ${dateStr}`,
+          kind: "anomaly",
+          subject: `⚠️ ${KIND.anomaly}: ${issues.length} Issue${issues.length !== 1 ? "s" : ""} You Created Have Incomplete Data${detail ? " — Fix Needed" : ""} — ${dateStr}`,
           html: buildHtml({
             recipientName: name,
             introText: `<strong style="color:#f97316">${issues.length} issue${issues.length !== 1 ? "s" : ""} you created${detail}</strong> are missing required fields. Incomplete issues cannot be tracked, reported, or acted upon. Please update them immediately so the team can plan and deliver effectively.`,
@@ -302,21 +278,14 @@ export async function GET(req: Request) {
         });
       }
 
-      // Send via Brevo HTTP API — no SMTP, works on Railway
-      setImmediate(async () => {
-        for (const job of jobs) {
-          try {
-            await brevoSend(job.to, job.subject, job.html);
-            console.log(`[mailer] sent: ${job.label}`);
-          } catch (err: any) {
-            console.error(`[mailer] failed: ${job.label} —`, err.message);
-          }
-          await new Promise(r => setTimeout(r, 500)); // 0.5s gap between sends
-        }
-        console.log(`[mailer] all ${jobs.length} jobs complete`);
-      });
+      // Catch-up sends only what Brevo's own list shows as missing; if the list cannot be read it sends nothing.
+      const { send, skipped: already } = await plan(jobs, { catchup, cfg });
+      skipped = already;
 
-      queued = jobs.length;
+      // Send via Brevo HTTP API — no SMTP, works on Railway
+      sendInBackground(send, cfg);
+
+      queued = send.length;
     } else {
       // Dry run — what would be sent, without names or addresses
       for (const { issues } of Object.values(overdueByAssignee)) {
@@ -335,9 +304,14 @@ export async function GET(req: Request) {
       overdueEmailsQueued: Object.keys(overdueByAssignee).length,
       anomalyEmailsQueued: Object.keys(anomalyByCreator).length,
       queued,
+      skipped,
       preview,
     });
   } catch (err: any) {
+    if (err instanceof CatchupError) {
+      console.error("[mailer] catch-up stopped: Brevo's recent mails could not be read. Nothing sent.");
+      return NextResponse.json({ error: "Could not read Brevo's recent mails. Nothing sent." }, { status: 502 });
+    }
     console.error("Mailer error:", err);
     return NextResponse.json({ error: "Mailer failed. See the server log." }, { status: 500 });
   }

@@ -18,6 +18,7 @@ export default withAuth(
 
 export const config = {
   matcher: [
-    "/((?!login|api/auth|api/mailer|api/insights|_next/static|_next/image|favicon.ico).*)",
+    // api/mailer, api/weekly and api/client-report check their own secret header instead of a sign-in.
+    "/((?!login|api/auth|api/mailer|api/weekly|api/client-report|api/insights|_next/static|_next/image|favicon.ico).*)",
   ],
 };

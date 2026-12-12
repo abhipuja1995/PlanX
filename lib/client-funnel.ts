@@ -57,7 +57,7 @@ export interface ClientIssue {
 }
 
 const has = (values: string[], wanted: string) => values.some(v => v.trim().toLowerCase() === wanted.toLowerCase());
-const isNote = (i: { modules: string[] }) => has(i.modules, "Minutes of Meeting");
+export const isNote = (i: { modules: string[] }) => has(i.modules, "Minutes of Meeting");
 
 // First match wins.
 const TITLE_STAGES: [RegExp, SalesStage][] = [

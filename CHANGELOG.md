@@ -1,5 +1,24 @@
 # Changelog
 
+## 2026-12-12
+### Added
+- Weekly report email (`GET /api/weekly`): team summary, a created-and-closed chart for the
+  week, everyone's assigned/open/delayed/closed bars, week against last week and month to
+  date against last month to date, plus the reader's own overdue items. Extra team-only
+  recipients come from the Render setting `WEEKLY_REPORT_TO`. See `specs/features/weekly-report`.
+- Client report email for Sales & Client Service (`GET /api/client-report`): one block per
+  client, the sales and service funnels, and items with no client name. Extra recipients come
+  from `CLIENT_REPORT_TO`. See `specs/features/client-report`.
+- Catch-up mode (`?catchup=1`) on `/api/mailer`, `/api/weekly` and `/api/client-report`: sends
+  only to people Brevo's list shows have no mail of that kind in the last 4 hours, and refuses
+  (502) when that list cannot be read. See `specs/features/mailer-never-missed`.
+### Changed
+- Each mail Brevo refuses with 429 or a 5xx is tried once more after 2 seconds.
+- The mailer's shared code moved to `lib/mail-kit.ts`. A normal `/api/mailer` call behaves as
+  before; its reply gains `skipped`.
+- The two cron-job.org wake jobs use HEAD (no reply body), after the 11 Dec 10:00 digest
+  failed with "output too large".
+
 ## 2026-12-09
 ### Changed
 - The dashboard filters (Project, Created by, Assignee, Module, Cycle, Priority, State,

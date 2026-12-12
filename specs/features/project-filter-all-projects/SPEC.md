@@ -1,7 +1,9 @@
 # FEATURE SPECIFICATION
 
-Status: Approved
-<!-- Approved by the owner on 2026-12-09 ("approve project filter"). -->
+Status: Done
+<!-- Approved by the owner on 2026-12-09 ("approve project filter").
+     Done 2026-12-09: checked live, "SaaS Workspace" is listed in the Project filter (AC-006). -->
+
 
 ## 1. Feature Name
 Project filter lists every project of the chosen Workspace, even with no issues

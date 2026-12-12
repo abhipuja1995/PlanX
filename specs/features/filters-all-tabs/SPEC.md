@@ -1,7 +1,9 @@
 # FEATURE SPECIFICATION
 
-Status: Approved
-<!-- Approved by the owner on 2026-12-09 ("approve filters"). Supersedes specs/features/meeting-notes-tab FR-005
+Status: Done
+<!-- Done 2026-12-09: checked live on the signed-in site with Project = SaaS Workspace; Overall, Overdue,
+     Anomaly, MOM, Deprecated and Insights respected it and counts matched; cleared, counts returned (AC-007).
+     Approved by the owner on 2026-12-09 ("approve filters"). Supersedes specs/features/meeting-notes-tab FR-005
      and specs/features/deprecated-list FR-005 (both said the dashboard filters do not apply). -->
 
 ## 1. Feature Name

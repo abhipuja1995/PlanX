@@ -47,6 +47,11 @@ test("AC-003: a Blocker item or an item waiting on the client blocks a client th
   assert.equal(r.clients.find(c => c.name === "Acme").blocked.length, 1);
 });
 
+test("AC-003: a Blocked label (the one already in Plane) blocks like Blocker, in any letter case", () => {
+  const r = clientAlert([it("Acme", { labels: ["Blocked"] }), it("Beta", { labels: ["blocker"] }), it("Cora", { labels: ["Blocked", "Stage: Live"] })], NOW);
+  assert.deepEqual(r.clients.map(c => c.name).sort(), ["Acme", "Beta"]);
+});
+
 test("AC-003: a closed Blocker item no longer blocks", () => {
   assert.deepEqual(names([it("Acme", { labels: ["Blocker"], state_group: "completed", state_name: "Done", completed_at: day(-1) })]), []);
 });

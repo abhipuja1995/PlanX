@@ -37,7 +37,7 @@ export function clientReport<T extends ReportIssue>(issues: T[], now: Date) {
 
 // The daily client alert (specs/features/client-daily-alert): only clients that are quiet, delayed or blocked.
 const QUIET_DAYS = 5;
-const blocker = (i: ClientIssue) => i.labels.some(l => l.trim().toLowerCase() === "blocker");
+const blocker = (i: ClientIssue) => i.labels.some(l => ["blocker", "blocked"].includes(l.trim().toLowerCase())); // Plane has had a "Blocked" label from the start
 
 export function clientAlert<T extends ReportIssue>(issues: T[], now: Date) {
   const rows = buildClientView(issues).clients.flatMap(c => { // already without dropped clients

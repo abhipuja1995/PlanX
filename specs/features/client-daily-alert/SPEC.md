@@ -34,6 +34,7 @@ FR-001: A client is listed when at least one of these is true (the mail names th
   a. **Quiet**: it has open work and its last update (`lastUpdate`) is more than 5 days ago.
   b. **Delayed**: it has at least one overdue open item (past its due date).
   c. **Blocked to go live**: its stage is not `Live` and it has an open item labelled `Blocker`
+     or `Blocked` (either name, any letter case)
      or an open item waiting on the client (`Pending: Client`).
 FR-002: One email, not one per client. One row per listed client: name, sales stage (marked
 "suggested" when from the title), the reasons, days since the last update, the overdue items
@@ -55,7 +56,8 @@ BR-001: Counts and dates come from `buildClientView`; the alert has no second id
 "overdue" or "last update".
 BR-002: "Quiet" needs open work. A client with nothing open (for example one that is Live and
 quiet) is not listed just for being old.
-BR-003: "Blocker" is a Plane label the team adds on an item. Until it exists in Plane, only the
+BR-003: "Blocker" or "Blocked" (both exist in the Plane Sales & Client Service project since
+2026-12-14) is a label the team adds on an item. Until an item carries one, only the
 `Pending: Client` rule fires.
 BR-004: The secret is never written in the repo, a log or chat. Logs carry counts only.
 
@@ -81,7 +83,7 @@ by the team.
 AC-001: A client with open work and `lastUpdate` 6 days ago is listed as quiet; 5 days ago is
 not (unit test).
 AC-002: A client with an overdue open item is listed as delayed (unit test).
-AC-003: A non-Live client with an open `Blocker` item, or an open `Pending: Client` item, is
+AC-003: A non-Live client with an open `Blocker` or `Blocked` item, or an open `Pending: Client` item, is
 listed as blocked; a Live client is not (unit test).
 AC-004: Dropped clients, meeting notes and clients with nothing open (for quiet) are not listed
 (unit test).

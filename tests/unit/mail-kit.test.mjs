@@ -25,6 +25,7 @@ test("kinds are read from the words after the emoji", () => {
   assert.equal(kindOf("⚠️ Escalation: 2 Issues You Created — 12 Dec 2026"), "anomaly");
   assert.equal(kindOf("📊 Weekly report: 4 closed, 2 overdue — week of 7 Dec"), "weekly");
   assert.equal(kindOf("Client report: 5 clients, 1 overdue, 2 waiting on client — 11 Dec 2026"), "client");
+  assert.equal(kindOf("Client alert: 3 clients need action (1 delayed, 1 quiet, 1 blocked) — 14 Dec 2026"), "clientdaily");
   assert.equal(kindOf("Welcome aboard"), null);
 });
 

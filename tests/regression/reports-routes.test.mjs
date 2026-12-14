@@ -23,6 +23,7 @@ Object.assign(process.env, {
 const mailer = await import("../../app/api/mailer/route.ts");
 const weekly = await import("../../app/api/weekly/route.ts");
 const clientReport = await import("../../app/api/client-report/route.ts");
+const clientDaily = await import("../../app/api/client-daily/route.ts");
 const { resetPlaneState } = await import("../../lib/plane-client.ts");
 
 const MEMBERS = [{ id: "m1", email: "ann@example.test", display_name: "Ann Test" }, { id: "m2", email: "bob@example.test", display_name: "Bob Test" }];
@@ -31,6 +32,7 @@ const ISSUES = [
   { id: "i2", sequence_id: 2, name: "Beta <> Integration", state: "s2", priority: "none", assignees: ["m2"], created_by: "m2", created_at: "2026-12-02T05:00:00Z", completed_at: new Date().toISOString(), target_date: "2030-01-01", start_date: "2020-01-01" },
 ];
 
+const ORIGINAL = [...ISSUES];
 let brevoPosts, brevoList, sentLog;
 const req = (path, secret = SECRET) => new Request(`http://app.test${path}`, secret === null ? {} : { headers: { authorization: `Bearer ${secret}` } });
 const waitFor = async (check, ms = 4000) => { const end = Date.now() + ms; while (!check() && Date.now() < end) await new Promise(r => setTimeout(r, 25)); };
@@ -60,7 +62,7 @@ beforeEach(() => {
 });
 
 test("weekly and client report: no secret, a wrong secret or a missing space answers 401 and reads nothing", async () => {
-  for (const route of [weekly, clientReport]) {
+  for (const route of [weekly, clientReport, clientDaily]) {
     for (const given of [null, "wrong".repeat(10)]) assert.equal((await route.GET(req("/x", given))).status, 401);
     const noSpace = await route.GET(new Request("http://app.test/x", { headers: { authorization: `Bearer${SECRET}` } }));
     assert.equal(noSpace.status, 401);
@@ -109,7 +111,7 @@ test("catch-up AC-002 (weekly): someone already mailed in the last four hours is
 
 test("catch-up AC-003: if Brevo's list cannot be read, every route answers 502 and sends nothing", async () => {
   brevoList.status = 401;
-  for (const [route, path] of [[mailer, "/api/mailer?catchup=1"], [weekly, "/api/weekly?catchup=1"], [clientReport, "/api/client-report?catchup=1"]]) {
+  for (const [route, path] of [[mailer, "/api/mailer?catchup=1"], [weekly, "/api/weekly?catchup=1"], [clientReport, "/api/client-report?catchup=1"], [clientDaily, "/api/client-daily?catchup=1"]]) {
     const res = await route.GET(req(path));
     assert.equal(res.status, 502, path);
   }
@@ -117,7 +119,7 @@ test("catch-up AC-003: if Brevo's list cannot be read, every route answers 502 a
   assert.equal(brevoPosts.length, 0);
   // AC-005 of specs/bugs/catchup-brevo-list: the log says why (status only), never an address.
   const stops = sentLog.filter(l => l.includes("catch-up stopped"));
-  assert.equal(stops.length, 3);
+  assert.equal(stops.length, 4);
   assert.ok(stops.every(l => l.includes("Brevo 401") && !l.includes("@")));
 });
 
@@ -157,4 +159,45 @@ test("client report: a real run sends one email with the client subject to every
   assert.ok(brevoPosts.every(p => /^Client report: \d+ clients?, \d+ overdue, \d+ waiting on client — /.test(p.subject)));
   assert.match(brevoPosts[0].htmlContent, /Sales funnel/);
   assert.ok(!sentLog.join("\n").includes("@example.test"), "no address in the log");
+});
+
+// specs/features/client-daily-alert
+test("client alert AC-005: a dry run shows counts only; no secret answers 401", async () => {
+  process.env.CLIENT_REPORT_TO = "lead@example.test";
+  const body = await (await clientDaily.GET(req("/api/client-daily?dry=1"))).json();
+  assert.equal(body.dryRun, true);
+  assert.ok(body.clients >= 1 && body.delayed >= 1);
+  assert.equal(body.recipients, 3);
+  assert.ok(!JSON.stringify(body).includes("@"), "no address in the answer");
+  assert.equal(brevoPosts.length, 0);
+});
+
+test("client alert: a real run sends one Client alert email to everyone, and logs no address", async () => {
+  process.env.CLIENT_REPORT_TO = "lead@example.test";
+  const res = await clientDaily.GET(req("/api/client-daily"));
+  assert.equal((await res.json()).queued, 3);
+  await waitFor(() => brevoPosts.length >= 3);
+  assert.ok(brevoPosts.every(p => /^Client alert: \d+ clients? needs? action \(\d+ delayed, \d+ quiet, \d+ blocked\) — /.test(p.subject)));
+  assert.ok(brevoPosts.every(p => p.tags.includes("clientdaily")));
+  assert.ok(!sentLog.join("\n").includes("@example.test"), "no address in the log");
+});
+
+test("client alert AC-005: when no client is listed, no mail is queued", async () => {
+  ISSUES.splice(0, ISSUES.length, ISSUES[1]); // only the finished item is left
+  try {
+    const body = await (await clientDaily.GET(req("/api/client-daily"))).json();
+    assert.equal(body.queued, 0);
+    assert.equal(body.clients, 0);
+    assert.equal(brevoPosts.length, 0);
+  } finally { ISSUES.splice(0, ISSUES.length, ...ORIGINAL); }
+});
+
+test("client alert AC-006: a catch-up skips an address with a client alert in the last 4 hours, not one with only the Friday report", async () => {
+  brevoList.mails = [
+    { ...recent("ann@example.test", "Client alert: 1 client need action — 14 Dec 2026"), tag: "clientdaily" },
+    { ...recent("bob@example.test", "Client report: 2 clients, 1 overdue, 0 waiting on client — 12 Dec 2026"), tag: "client" },
+  ];
+  const body = await (await clientDaily.GET(req("/api/client-daily?catchup=1"))).json();
+  assert.equal(body.skipped, 1);
+  assert.equal(body.queued, 1);
 });

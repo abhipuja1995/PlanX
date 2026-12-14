@@ -1,4 +1,4 @@
-// Shared by the three mail routes: /api/mailer, /api/weekly, /api/client-report.
+// Shared by the mail routes: /api/mailer, /api/weekly, /api/client-report, /api/client-daily.
 // specs/features/mailer-never-missed. Nothing here prints a name, an address or a secret.
 import { same } from "@/lib/admin-login";
 
@@ -6,7 +6,7 @@ export const MIN_SECRET_LENGTH = 32;
 export const CATCHUP_WINDOW_MS = 4 * 3600_000;
 
 // The words after the emoji in each subject. A kind is read from these, never from the emoji.
-export const KIND = { overdue: "Action Required", anomaly: "Escalation", weekly: "Weekly report", client: "Client report" } as const;
+export const KIND = { overdue: "Action Required", anomaly: "Escalation", weekly: "Weekly report", client: "Client report", clientdaily: "Client alert" } as const;
 export type Kind = keyof typeof KIND;
 
 export interface MailJob { to: string; subject: string; html: string; label: string; kind: Kind }

@@ -1,7 +1,7 @@
 // The bodies of the weekly and client report emails. Plain HTML tables: bars are cells, no images, no scripts.
 import { esc } from "./mail-kit";
 import { change, type buildWeekly } from "./report-math";
-import type { clientReport } from "./client-report";
+import type { clientReport, clientAlert } from "./client-report";
 
 export type WeeklyModel = ReturnType<typeof buildWeekly>;
 export type ClientModel = ReturnType<typeof clientReport>;
@@ -111,4 +111,26 @@ export function clientHtml(m: ClientModel, opts: { listSet: boolean; date: numbe
     + `${h2("Service requests")}${table(["Step", "Items"], service)}`
     + lone;
   return shell({ sub: `Client report · ${dmy(opts.date)}`, body, planeUrl: opts.planeUrl });
+}
+
+// ── Daily client alert (specs/features/client-daily-alert) ─────────────────
+export type AlertModel = ReturnType<typeof clientAlert>;
+
+export const alertSubject = (m: AlertModel, date: number) =>
+  `Client alert: ${m.totals.clients} ${m.totals.clients === 1 ? "client needs" : "clients need"} action (${m.totals.delayed} delayed, ${m.totals.quiet} quiet, ${m.totals.blocked} blocked) — ${dmy(date)}`;
+
+export function alertHtml(m: AlertModel, opts: { date: number; planeUrl: string }) {
+  const items = (color: string, label: string, list: { key: string; name: string; days?: number }[]) => list.length
+    ? `<div style="margin-top:4px;font-size:12px;color:${color}"><strong>${esc(label)}</strong><br>${list.slice(0, 5).map(i => `<span style="font-family:monospace">${esc(i.key)}</span> ${esc(i.name)}${i.days ? ` (${i.days}d late)` : ""}`).join("<br>")}${list.length > 5 ? `<br>+ ${list.length - 5} more` : ""}</div>`
+    : "";
+  const rows = m.clients.map(c => {
+    const why = [c.blocked.length ? "Blocked" : "", c.delayed.length ? "Delayed" : "", c.quiet !== null ? `No update for ${c.quiet} days` : ""].filter(Boolean).join(" · ");
+    return `<tr><td style="${td}"><strong>${esc(c.name)}</strong> <span style="color:#64748b;font-size:12px">${c.stage ? esc(c.stage) + (c.suggested ? " (suggested)" : "") : "No stage"}</span>`
+      + `<div style="margin-top:2px;font-size:12px;font-weight:600;color:#ef4444">${esc(why)}</div>`
+      + items("#a16207", "Blocking go-live", c.blocked) + items("#ef4444", "Overdue", c.delayed)
+      + `<div style="margin-top:4px;font-size:11px;color:#94a3b8">Last update ${c.lastUpdate ? esc(dmy(Date.parse(c.lastUpdate))) : "—"}</div></td></tr>`;
+  }).join("");
+  const body = `<p style="margin:0 0 4px;font-size:14px;color:#475569;line-height:1.6"><strong>${m.totals.clients} ${m.totals.clients === 1 ? "client needs" : "clients need"} action</strong>: ${m.totals.blocked} blocked, ${m.totals.delayed} delayed, ${m.totals.quiet} with no update for more than 5 days.</p>`
+    + `${h2("Clients")}${table(["Client"], rows)}`;
+  return shell({ sub: `Client alert · ${dmy(opts.date)}`, body, planeUrl: opts.planeUrl });
 }

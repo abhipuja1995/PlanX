@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-14
+### Added
+- Daily client alert (`GET /api/client-daily`, with `?dry=1` and `?catchup=1`): one short email to
+  the Client report recipients listing only clients with no update for more than 5 days, clients
+  with overdue items, and clients not yet Live with a `Blocker` item or an item waiting on the
+  client. No mail on a day when no client matches. It has its own mail kind (`clientdaily`), so a
+  catch-up never mixes it up with the Friday report. The cron-job.org jobs (10:00, 10:10, 10:20
+  IST) and the Plane `Blocker` label still need to be created. See `specs/features/client-daily-alert`.
+
 ## 2026-12-12
 ### Fixed
 - Catch-up mode answered 502 on its first live run: it asked Brevo's `/smtp/emails` list with no

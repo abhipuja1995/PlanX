@@ -34,3 +34,26 @@ export function clientReport<T extends ReportIssue>(issues: T[], now: Date) {
     nameless: { count: nameless.length, oldest: nameless.slice(0, 10).map(i => ({ key: i.key, name: i.name })) },
   };
 }
+
+// The daily client alert (specs/features/client-daily-alert): only clients that are quiet, delayed or blocked.
+const QUIET_DAYS = 5;
+const blocker = (i: ClientIssue) => i.labels.some(l => l.trim().toLowerCase() === "blocker");
+
+export function clientAlert<T extends ReportIssue>(issues: T[], now: Date) {
+  const rows = buildClientView(issues).clients.flatMap(c => { // already without dropped clients
+    const idle = c.lastUpdate ? Math.floor((now.getTime() - Date.parse(c.lastUpdate)) / 86_400_000) : 0;
+    const quiet = c.open.length > 0 && idle > QUIET_DAYS ? idle : null; // BR-002: nothing open, nothing to chase
+    const delayed = c.overdue.map(({ issue, days }) => ({ key: issue.key, name: issue.name, days }));
+    const stuck = c.stage === "Live" ? [] : [...c.open.filter(blocker), ...c.waiting];
+    const blocked = Array.from(new Map(stuck.map(i => [i.key, { key: i.key, name: i.name }])).values());
+    if (quiet === null && !delayed.length && !blocked.length) return [];
+    const group = blocked.length ? 0 : delayed.length ? 1 : 2;
+    const severity = group === 0 ? blocked.length : group === 1 ? Math.max(...delayed.map(d => d.days)) : quiet!;
+    return [{ name: c.name, stage: c.stage, suggested: c.suggested, quiet, delayed, blocked, lastUpdate: c.lastUpdate, group, severity }];
+  }).sort((a, b) => a.group - b.group || b.severity - a.severity || a.name.localeCompare(b.name));
+
+  return {
+    clients: rows.map(r => ({ name: r.name, stage: r.stage, suggested: r.suggested, quiet: r.quiet, delayed: r.delayed, blocked: r.blocked, lastUpdate: r.lastUpdate })),
+    totals: { clients: rows.length, delayed: rows.filter(r => r.delayed.length).length, quiet: rows.filter(r => r.quiet !== null).length, blocked: rows.filter(r => r.blocked.length).length },
+  };
+}

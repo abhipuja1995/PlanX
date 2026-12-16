@@ -120,6 +120,26 @@ body {
 .client-items span { color: var(--text-secondary); font-size: 0.8rem; }
 .client-items .late { color: var(--c-red-500); }
 
+/* Client CRM, phase 1 (specs/features/client-crm): Needs attention today, the path and the next step */
+.attention { background: var(--bg-card); border: 1px solid var(--border-glass); border-radius: 12px; padding: 16px; margin-bottom: 24px; }
+.attention h2 { font-size: 1rem; }
+.attention > p { margin: 4px 0 12px; color: var(--text-secondary); font-size: 0.8rem; }
+.attention > .client-note { margin: 0; border: 0; padding: 12px; }
+.attention ul { list-style: none; }
+.attention li + li { margin-top: 6px; }
+.attention li button { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; width: 100%; min-height: 44px; padding: 8px 12px; border: 1px solid var(--control-border); border-radius: 8px; background: transparent; color: var(--text-primary); font-family: inherit; font-size: 0.85rem; text-align: left; cursor: pointer; }
+.attention li button:hover { border-color: var(--accent); }
+.attention li button:focus-visible, .attention-more:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.attention-next { margin-left: auto; color: var(--text-secondary); font-size: 0.8rem; }
+.attention-more { margin-top: 10px; padding: 6px 14px; border: 1px solid var(--control-border); border-radius: 8px; background: transparent; color: var(--text-primary); font-family: inherit; font-size: 0.8rem; cursor: pointer; }
+.client-path { padding: 0 16px 8px; }
+.client-path ol { display: flex; flex-wrap: wrap; gap: 6px; list-style: none; }
+.client-path li { padding: 3px 10px; border: 1px solid var(--border-glass); border-radius: 9999px; color: var(--text-secondary); font-size: 0.75rem; }
+.client-path li[data-state="done"] { color: var(--text-primary); }
+.client-path li[data-state="here"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); color: var(--text-primary); font-weight: 700; }
+.client-path p { margin-top: 8px; color: var(--text-secondary); font-size: 0.8rem; }
+.client-path .next-step { color: var(--text-primary); font-size: 0.85rem; }
+
 /* Client health (specs/features/client-health) */
 .health-bar { flex-wrap: wrap; }
 .health-bar label { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; max-width: 100%; font-size: 0.85rem; font-weight: 700; }

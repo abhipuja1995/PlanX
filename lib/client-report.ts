@@ -1,6 +1,6 @@
 // What the Friday client report says (specs/features/client-report). A thin layer over buildClientView, so the
 // email can never have its own idea of "open" or "overdue" (BR-001).
-import { buildClientView, isNote, type ClientIssue } from "./client-funnel";
+import { buildClientView, isNote, type ClientIssue, type ClientSummary } from "./client-funnel";
 import { isDone } from "./dashboard-views";
 
 export interface ReportIssue extends ClientIssue { key: string; created_at: string | null; completed_at: string | null }
@@ -37,15 +37,22 @@ export function clientReport<T extends ReportIssue>(issues: T[], now: Date) {
 
 // The daily client alert (specs/features/client-daily-alert): only clients that are quiet, delayed or blocked.
 const QUIET_DAYS = 5;
-const blocker = (i: ClientIssue) => i.labels.some(l => ["blocker", "blocked"].includes(l.trim().toLowerCase())); // Plane has had a "Blocked" label from the start
+export const isBlocker = (i: ClientIssue) => i.labels.some(l => ["blocker", "blocked"].includes(l.trim().toLowerCase())); // Plane has had a "Blocked" label from the start
+
+// The three tests, shared with the Clients view's "Needs attention today" (specs/features/client-crm FR-013).
+export function alertReasons<T extends ClientIssue>(c: ClientSummary<T>, now: Date) {
+  const idle = c.lastUpdate ? Math.floor((now.getTime() - Date.parse(c.lastUpdate)) / 86_400_000) : 0;
+  const quiet = c.open.length > 0 && idle > QUIET_DAYS ? idle : null; // BR-002: nothing open, nothing to chase
+  const stuck = c.stage === "Live" ? [] : [...c.open.filter(isBlocker), ...c.waiting];
+  return { idle, quiet, delayed: c.overdue, blocked: Array.from(new Set(stuck)) };
+}
 
 export function clientAlert<T extends ReportIssue>(issues: T[], now: Date) {
   const rows = buildClientView(issues).clients.flatMap(c => { // already without dropped clients
-    const idle = c.lastUpdate ? Math.floor((now.getTime() - Date.parse(c.lastUpdate)) / 86_400_000) : 0;
-    const quiet = c.open.length > 0 && idle > QUIET_DAYS ? idle : null; // BR-002: nothing open, nothing to chase
-    const delayed = c.overdue.map(({ issue, days }) => ({ key: issue.key, name: issue.name, days }));
-    const stuck = c.stage === "Live" ? [] : [...c.open.filter(blocker), ...c.waiting];
-    const blocked = Array.from(new Map(stuck.map(i => [i.key, { key: i.key, name: i.name }])).values());
+    const reasons = alertReasons(c, now);
+    const quiet = reasons.quiet;
+    const delayed = reasons.delayed.map(({ issue, days }) => ({ key: issue.key, name: issue.name, days }));
+    const blocked = reasons.blocked.map(i => ({ key: i.key, name: i.name }));
     if (quiet === null && !delayed.length && !blocked.length) return [];
     const group = blocked.length ? 0 : delayed.length ? 1 : 2;
     const severity = group === 0 ? blocked.length : group === 1 ? Math.max(...delayed.map(d => d.days)) : quiet!;

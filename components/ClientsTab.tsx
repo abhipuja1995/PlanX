@@ -1,7 +1,8 @@
 "use client";
 // Insights > Clients in the Sales & Client Service view (specs/features/client-funnel).
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { buildClientView, type ClientIssue, type ClientSummary } from "@/lib/client-funnel";
+import { journey, needsAttention, nextStep, type Reason } from "@/lib/client-crm"; // specs/features/client-crm
 
 type Item = ClientIssue & { id: string; sequence_id: number; project_identifier: string };
 type Choice = { funnel: "sales" | "service"; step: string } | null;
@@ -27,17 +28,23 @@ function Funnel({ title, note, rows, chosen, onChoose }: {
   );
 }
 
-function ClientCard<T extends Item>({ client, items, open, kind, hrefFor }: {
-  client: ClientSummary<T>; items: T[]; open: boolean; kind: "client" | "dropped" | "none"; hrefFor: (item: T) => string;
+const REASON_LABEL: Record<Reason, (r: { maxOverdue: number; idle: number }) => string> = {
+  blocked: () => "Blocked", delayed: r => `Delayed ${r.maxOverdue}d`, quiet: r => `Quiet ${r.idle}d`,
+};
+
+function ClientCard<T extends Item>({ client, items, open, kind, hrefFor, id }: {
+  client: ClientSummary<T>; items: T[]; open: boolean; kind: "client" | "dropped" | "none"; hrefFor: (item: T) => string; id?: string;
 }) {
   const lateDays = new Map(client.overdue.map(o => [o.issue.id, o.days]));
+  const path = kind === "client" ? journey(client) : null;
+  const owners = Array.from(new Set(client.open.flatMap(i => i.assignees)));
   const figures: [string, string | number][] = [
-    ["Open work", client.open.length], ["Overdue", client.overdue.length], ["Due today or in 7 days", client.dueSoon.length],
+    ["Owners", owners.join(", ") || "None"], ["Open work", client.open.length], ["Overdue", client.overdue.length], ["Due today or in 7 days", client.dueSoon.length],
     ["Waiting on client", client.waiting.length], ["Urgent or high", client.urgentHigh.length], ["No owner", client.noOwner.length],
     ["No due date", client.noDue.length], ["Meeting notes", client.meetings], ["Latest update", client.lastUpdate ? date(client.lastUpdate) : "None"],
   ];
   return (
-    <details className="client-card" open={open || undefined}>
+    <details className="client-card" id={id} open={open || undefined}>
       <summary>
         <span className="client-name">{client.name}</span>
         {kind === "client" && <span className="chip">{client.servicing ? "Servicing" : "Sales"}</span>}
@@ -48,6 +55,15 @@ function ClientCard<T extends Item>({ client, items, open, kind, hrefFor }: {
         {client.dueSoon.length > 0 && <span className="chip chip-soon">{client.dueSoon.length} due soon</span>}
         {client.waiting.length > 0 && <span className="chip chip-soon">{client.waiting.length} waiting on client</span>}
       </summary>
+      {path && (
+        <div className="client-path">
+          <ol aria-label="Where this client is">
+            {path.steps.map(s => <li key={s.name} data-state={s.state} aria-current={s.state === "here" ? "step" : undefined}>{s.state === "done" ? "✓ " : ""}{s.name}</li>)}
+          </ol>
+          {path.servicing && <p>{path.servicing.map(s => `${s.step} ${s.count}`).join(", ")}</p>}
+          <p className="next-step"><strong>Next step:</strong> {nextStep(client)}</p>
+        </div>
+      )}
       <dl className="client-figures">
         {figures.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
       </dl>
@@ -72,6 +88,12 @@ export function ClientsTab<T extends Item>({ issues, status, hrefFor, listSet = 
 }) {
   const view = useMemo(() => buildClientView(issues), [issues]);
   const [choice, setChoice] = useState<Choice>(null);
+  const [focus, setFocus] = useState<{ name: string } | null>(null); // a new object each time, so choosing the same client again scrolls again
+  const [showAll, setShowAll] = useState(false);
+  const attention = useMemo(() => needsAttention(view.clients, new Date()), [view]);
+  const cardId = (name: string) => `client-${encodeURIComponent(name)}`;
+  useEffect(() => { if (focus) document.getElementById(cardId(focus.name))?.scrollIntoView({ block: "start" }); }, [focus]);
+  const openClient = (name: string) => { setChoice(null); setFocus({ name }); };
 
   // Modules decide who is a servicing client and what is a meeting note, so nothing is grouped without them.
   if (status !== "ready") {
@@ -92,6 +114,24 @@ export function ClientsTab<T extends Item>({ issues, status, hrefFor, listSet = 
   return (
     <div>
       {notice}
+      <section className="attention" aria-labelledby="attention-title">
+        <h2 id="attention-title">Needs attention today ({attention.length})</h2>
+        <p>Clients that are delayed, blocked or quiet for more than 5 days: the same rules as the daily client email.</p>
+        {attention.length === 0 && <p className="client-note">No client needs attention today.</p>}
+        <ul>
+          {(showAll ? attention : attention.slice(0, 10)).map(r => (
+            <li key={r.name}>
+              <button type="button" onClick={() => openClient(r.name)}>
+                <span className="client-name">{r.name}</span>
+                <span className="chip">{r.servicing ? "Servicing" : r.stage ?? "No stage"}</span>
+                {r.reasons.map(reason => <span key={reason} className={`chip ${reason === "quiet" ? "chip-soon" : "chip-late"}`}>{REASON_LABEL[reason](r)}</span>)}
+                <span className="attention-next">{r.next}{r.owners.length ? `, owner ${r.owners.join(", ")}` : ", no owner"}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+        {attention.length > 10 && <button type="button" className="attention-more" onClick={() => setShowAll(s => !s)}>{showAll ? "Show top 10" : `Show all ${attention.length}`}</button>}
+      </section>
       <div className="funnels">
         <Funnel title="Sales funnel" note="Sales clients, each at its furthest stage. Stages from titles are marked suggested."
           rows={view.salesFunnel.map(s => ({ step: s.stage, count: s.clients.length }))}
@@ -108,8 +148,8 @@ export function ClientsTab<T extends Item>({ issues, status, hrefFor, listSet = 
       {shown.length === 0 && <p className="client-note">No clients here.</p>}
       {shown.map(c => (
         // The key resets open or closed when the funnel choice changes.
-        <ClientCard key={`${c.name}|${choice?.funnel}|${choice?.step}`} client={c} kind="client" hrefFor={hrefFor}
-          open={choice?.funnel === "service"} items={choice?.funnel === "service" ? c.items.filter(i => counted.has(i.id)) : c.items} />
+        <ClientCard key={`${c.name}|${choice?.funnel}|${choice?.step}|${focus?.name === c.name}`} client={c} kind="client" hrefFor={hrefFor} id={cardId(c.name)}
+          open={choice?.funnel === "service" || focus?.name === c.name} items={choice?.funnel === "service" ? c.items.filter(i => counted.has(i.id)) : c.items} />
       ))}
 
       {!choice && view.dropped.map(c => <ClientCard key={c.name} client={c} items={c.items} open={false} kind="dropped" hrefFor={hrefFor} />)}

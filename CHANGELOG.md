@@ -1,5 +1,17 @@
 # Changelog
 
+## 2026-12-16
+### Added
+- Client CRM, phase 1 (no AI yet), in `Insights > Clients` for Sales & Client Service: a
+  `Needs attention today` list on top (clients that are delayed, blocked or quiet for more than 5 days,
+  the same tests as the daily client email, most reasons first), and in each client's card the path
+  from Meeting to Servicing with the client's place marked, a rule-based next step and the owners.
+  Clicking a client in the list opens its card. Read-only on Plane; nothing is sent anywhere. The
+  AI status, next step wording and draft message are phase 2. See `specs/features/client-crm`.
+### Changed
+- The daily client alert's three tests now live in one function (`alertReasons`) that the email and
+  the `Clients` list share. The email is unchanged.
+
 ## 2026-12-14
 ### Added
 - Daily client alert (`GET /api/client-daily`, with `?dry=1` and `?catchup=1`): one short email to

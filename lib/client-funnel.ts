@@ -76,7 +76,7 @@ export function stageOf(issue: { name: string; labels: string[]; modules: string
 
 const isWaiting = (i: ClientIssue) => has(i.labels, "Pending: Client") && !isDone(i) && i.state_group !== "cancelled";
 
-function serviceStep(i: ClientIssue): ServiceStep | null {
+export function serviceStep(i: ClientIssue): ServiceStep | null {
   if (isDone(i)) return "Done";
   if (i.state_group === "cancelled") return null;
   if (isWaiting(i)) return "Waiting on client";

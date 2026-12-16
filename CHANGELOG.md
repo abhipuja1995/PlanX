@@ -8,7 +8,19 @@
   from Meeting to Servicing with the client's place marked, a rule-based next step and the owners.
   Clicking a client in the list opens its card. Read-only on Plane; nothing is sent anywhere. The
   AI status, next step wording and draft message are phase 2. See `specs/features/client-crm`.
+- Reminder for tickets with no `Client:` label: Sales & Client Service tickets without it get a
+  `No Client` anomaly. It goes in the existing anomaly email (10:00 and 19:00) to the ticket's
+  creator and each assignee, and the dashboard's Anomalies list has a `No Client` filter. The
+  email now says "You Created or Own". If Plane's labels cannot be read, nothing is flagged. See
+  `specs/features/client-missing-reminder`.
 ### Changed
+- A ticket's client now comes only from its `Client: <name>` label. Title guessing (a listed name
+  in the title, the text before `<>` or `MOM`) is gone, along with the `Unconfirmed` mark and the
+  two "names are guessed" notices. Untagged tickets form one group, `Others`, shown first in the
+  `Clients` view with a red `Risk: no client tag` mark, and as the first row of `Needs attention
+  today`. `PLANE_CLIENTS` is now optional (it only joins spellings of one client). Tag tickets in
+  Plane before this goes live: untagged tickets leave their client in the funnels, the Friday
+  report and the daily client alert. See `specs/features/client-from-labels`.
 - The daily client alert's three tests now live in one function (`alertReasons`) that the email and
   the `Clients` list share. The email is unchanged.
 

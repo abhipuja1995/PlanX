@@ -36,6 +36,11 @@ export function journey<T extends ClientIssue>(c: ClientSummary<T>) {
   };
 }
 
+// specs/features/client-from-labels FR-008: untagged work is a risk of its own, shown as one row, first.
+export function untaggedRisk<T extends ClientIssue>(others: ClientSummary<T> | null) {
+  return others && others.open.length ? { name: others.name, open: others.open.length, overdue: others.overdue.length } : null;
+}
+
 // FR-013. The same three tests as the daily client alert; most reasons first, then days overdue, then days quiet.
 export type Reason = "blocked" | "delayed" | "quiet";
 

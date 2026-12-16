@@ -28,10 +28,10 @@ globalThis.fetch = async url => {
   if (path.endsWith("/module-issues/")) return project === failing ? new Response("broken", { status: 500 }) : Response.json([{ id: `${project}-1` }]);
   if (path.endsWith("/projects/")) return Response.json([{ id: "sales", identifier: "CLIENTPROJ", name: "S" }, { id: "other", identifier: "OTHER", name: "O" }]);
   if (path.endsWith("/modules/")) return Response.json([{ id: "m1", name: "Minutes of Meeting" }]);
-  if (path.endsWith("/labels/")) return Response.json([{ id: "l1", name: "Client: Zed" }]);
+  if (path.endsWith("/labels/")) return Response.json([{ id: "l1", name: "Client: Zed" }, { id: "l2", name: "Client: acme" }]);
   if (path.endsWith("/issues/")) {
-    const first = { id: `${project}-1`, name: "Acme <> Pilot", state: "s" };
-    return Response.json(project === "sales" ? [first, { id: "sales-2", name: "Untitled work", state: "s", labels: ["l1"] }] : [{ ...first, labels: ["l1"] }]);
+    const first = { id: `${project}-1`, name: "Acme <> Pilot", state: "s" }; // the title names a client; only labels count
+    return Response.json(project === "sales" ? [{ ...first, labels: ["l2"] }, { id: "sales-2", name: "Untitled work", state: "s", labels: ["l1"] }, { id: "sales-3", name: "Acme <> No label", state: "s" }] : [{ ...first, labels: ["l1"] }]);
   }
   return Response.json([]);
 };
@@ -41,9 +41,9 @@ mock.method(console, "error", () => {});
 
 const load = async query => (await GET(new Request(`http://app.test/api/issues${query}`))).json();
 
-test("client names are added to Sales project items only", async () => {
+test("client names come from Client labels, in Sales project items only", async () => {
   const { issues } = await load("");
-  assert.deepEqual(issues.map(i => [i.project_identifier, i.client, i.client_confirmed]), [["CLIENTPROJ", "Acme Bank", true], ["CLIENTPROJ", "Zed", true], ["OTHER", null, false]]);
+  assert.deepEqual(issues.map(i => [i.project_identifier, i.client]), [["CLIENTPROJ", "Acme Bank"], ["CLIENTPROJ", "Zed"], ["CLIENTPROJ", null], ["OTHER", null]]);
 });
 
 test("a failed Sales module lookup is reported, not silently treated as no module", async () => {
@@ -60,14 +60,3 @@ test("a failure elsewhere, or no failure, leaves client data complete", async ()
   assert.deepEqual(data.issues[0].modules, ["Minutes of Meeting"]);
 });
 
-test("client-names: the reply says whether a client list is set, never what is in it", async () => {
-  assert.equal((await load("")).clientListSet, true);
-  const saved = process.env.PLANE_CLIENTS;
-  for (const value of [undefined, "", " ; \n ;"]) {
-    if (value === undefined) delete process.env.PLANE_CLIENTS; else process.env.PLANE_CLIENTS = value;
-    const data = await load("");
-    assert.equal(data.clientListSet, false, String(value));
-    assert.ok(!JSON.stringify(data).includes("Acme Bank"));
-  }
-  process.env.PLANE_CLIENTS = saved;
-});

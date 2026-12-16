@@ -87,7 +87,7 @@ export function weeklyHtml(m: WeeklyModel, names: Record<string, string>, reader
 export const clientSubject = (m: ClientModel, date: number) =>
   `Client report: ${m.totals.clients} clients, ${m.totals.overdue} overdue, ${m.totals.waiting} waiting on client — ${dmy(date)}`;
 
-export function clientHtml(m: ClientModel, opts: { listSet: boolean; date: number; planeUrl: string }) {
+export function clientHtml(m: ClientModel, opts: { date: number; planeUrl: string }) {
   const chip = (label: string, value: number, color: string) =>
     `<span style="display:inline-block;margin:2px 6px 2px 0;padding:2px 8px;border-radius:9999px;font-size:11px;font-weight:600;background:#f1f5f9;color:${value ? color : "#94a3b8"}">${esc(label)} ${value}</span>`;
   const blocks = m.clients.map(c => {
@@ -104,8 +104,7 @@ export function clientHtml(m: ClientModel, opts: { listSet: boolean; date: numbe
     ? `${h2(`Items with no client name (${m.nameless.count})`)}<ul style="margin:0;padding-left:18px">${m.nameless.oldest.map(i => `<li style="margin:4px 0;font-size:13px"><span style="font-family:monospace;color:#3b82f6;font-size:12px">${esc(i.key)}</span> ${esc(i.name)}</li>`).join("")}</ul>`
     : "";
 
-  const body = (opts.listSet ? "" : `<p style="margin:0 0 12px;padding:8px 12px;background:#fef3c7;border-radius:6px;font-size:12px;color:#92400e">No client list is set, so only clients named by a Client label or a title with <> are shown.</p>`)
-    + `<p style="margin:0 0 4px;font-size:14px;color:#475569;line-height:1.6"><strong>${m.totals.clients} clients</strong>: ${m.totals.overdue} overdue items and ${m.totals.waiting} waiting on the client.</p>`
+  const body = `<p style="margin:0 0 4px;font-size:14px;color:#475569;line-height:1.6"><strong>${m.totals.clients} clients</strong>: ${m.totals.overdue} overdue items and ${m.totals.waiting} waiting on the client.</p>`
     + `${h2("Clients")}${m.clients.length ? table(["Client"], blocks) : "<p style=\"font-size:13px;color:#64748b\">No clients to show.</p>"}`
     + `${h2("Sales funnel")}${table(["Stage", "Clients"], sales)}`
     + `${h2("Service requests")}${table(["Step", "Items"], service)}`

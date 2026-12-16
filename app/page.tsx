@@ -20,7 +20,6 @@ interface Issue {
   state_name: string;
   state_color: string;
   client: string | null; // Sales project only
-  client_confirmed: boolean;
   state_group: string;
   assignees: string[];
   created_by: string;
@@ -60,6 +59,8 @@ const ANOMALY_TYPES = [
   { key: "no_cycle",      label: "No Cycle",      color: "var(--c-violet-400)", check: (i: Issue) => !i.cycle },
   { key: "no_module",     label: "No Module",     color: "var(--c-emerald-400)", check: (i: Issue) => i.modules.length === 0 },
   { key: "unassigned",    label: "Unassigned",    color: "var(--c-sky-400)", check: (i: Issue) => i.assignees.length === 0 },
+  // specs/features/client-missing-reminder: a Sales & Client Service ticket with no `Client:` label (the same test the mail uses)
+  { key: "no_client",     label: "No Client",     color: "var(--c-red-500)", check: (i: Issue) => i.project_identifier === "CLIENTPROJ" && !i.client },
 ];
 
 const INSIGHT_TAGS = ["Bug", "Lender Integration", "Vendor Integration"];
@@ -252,7 +253,7 @@ function IssueRow({ issue, children, showOverdue, showCycleEnd = false, depth = 
         {/* Client (Sales & Client Service only; specs/features/client-names) */}
         <td style={{ ...td, fontSize: "0.82rem" }}>
           {issue.client
-            ? <span style={issue.client_confirmed ? undefined : { color: "var(--text-secondary)", fontStyle: "italic" }} title={issue.client_confirmed ? undefined : "Guessed from the title"}>{issue.client}</span>
+            ? <span>{issue.client}</span>
             : <span style={{ color: "var(--text-secondary)" }}>—</span>}
         </td>
         {/* State */}
@@ -1406,7 +1407,7 @@ function AnomalyTab({ issues }: { issues: Issue[] }) {
         <button onClick={() => setActiveAnomaly("all")} style={{ padding: "6px 14px", borderRadius: 9999, border: `1px solid ${activeAnomaly === "all" ? "var(--c-blue-500)" : "var(--border-glass)"}`, background: activeAnomaly === "all" ? "rgba(59,130,246,0.15)" : "transparent", color: activeAnomaly === "all" ? "var(--c-blue-400)" : "var(--text-secondary)", fontSize: "0.82rem", fontWeight: 600, cursor: "pointer" }}>
           All anomalies ({issuesWithAnomalies.length})
         </button>
-        {ANOMALY_TYPES.map(a => (
+        {ANOMALY_TYPES.filter(a => a.key !== "no_client" || anomalyCounts[a.key] > 0).map(a => (
           <button key={a.key} onClick={() => setActiveAnomaly(a.key)} style={{ padding: "6px 14px", borderRadius: 9999, border: `1px solid ${activeAnomaly === a.key ? a.color : "var(--border-glass)"}`, background: activeAnomaly === a.key ? `color-mix(in srgb, ${a.color} 13%, transparent)` : "transparent", color: activeAnomaly === a.key ? a.color : "var(--text-secondary)", fontSize: "0.82rem", fontWeight: 600, cursor: "pointer" }}>
             {a.label} ({anomalyCounts[a.key]})
           </button>
@@ -1522,7 +1523,6 @@ export default function PlaneDashboard() {
   const [cycleFailed, setCycleFailed] = useState(false);
   const [clientDataIncomplete, setClientDataIncomplete] = useState(false);
   const [knownProjects, setKnownProjects] = useState<{ id: string; name: string; identifier?: string }[]>([]); // every allowed project, even with no issues
-  const [clientListSet, setClientListSet] = useState(true); // true until the server says otherwise, so no warning flashes
   const [staleSince, setStaleSince] = useState<string | null>(null); // set while Plane is busy and older data is shown
   // Whether to show the tab only; the server checks again before giving any data.
   const [healthAllowed, setHealthAllowed] = useState(false);
@@ -1564,7 +1564,6 @@ export default function PlaneDashboard() {
         if (data.error) throw new Error(data.error);
         setIssues(data.issues);
         setKnownProjects(data.filters?.projects ?? []);
-        setClientListSet(data.clientListSet !== false);
         setLoading(false);
         setRefreshing(false);
         setStaleSince(data.stale ? data.readAt : null);
@@ -1754,7 +1753,7 @@ export default function PlaneDashboard() {
 
       {/* keyed by view: AI text from one view can never show under another, even if it arrives late */}
       {!loading && !error && activeTab === "insights" && <InsightsTab key={`${view}|${JSON.stringify(filterValues)}`} issues={filtered} subTab={insightsSubTab} setSubTab={setInsightsSubTab}
-        clients={view === "sales" ? <ClientsTab listSet={clientListSet} issues={filtered} status={cycleStatus === "ready" && clientDataIncomplete ? "unavailable" : cycleStatus} hrefFor={issueUrl} /> : null}
+        clients={view === "sales" ? <ClientsTab issues={filtered} status={cycleStatus === "ready" && clientDataIncomplete ? "unavailable" : cycleStatus} hrefFor={issueUrl} /> : null}
         health={view === "sales" && healthAllowed ? <ClientHealth /> : null} />}
       {!loading && !error && activeTab === "anomaly"  && <AnomalyTab key={view} issues={workItems} />}
       {!loading && !error && activeTab === "mom" && <RecordList key={`mom-${view}`} kind="mom" items={meetingNotes} hrefFor={issueUrl}

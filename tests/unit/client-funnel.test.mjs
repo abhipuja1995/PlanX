@@ -12,75 +12,30 @@ registerHooks({
 const { parseClients, clientOf, stageOf, buildClientView } = await import("../../lib/client-funnel.ts");
 
 const LISTED = parseClients("Acme Bank=Acme; Acme Bank Cards ;Zed+=Zed Plus;;  Orbit Finance ");
-const named = title => { const c = clientOf(title, LISTED); return c && [c.name, c.confirmed]; };
 
-test("AC-002: the longest listed spelling that starts the title wins, as whole words", () => {
-  assert.deepEqual(named("Acme Bank <> Rollout"), ["Acme Bank", true]);
-  assert.deepEqual(named("acme MOM <> 01/01/2026"), ["Acme Bank", true]);
-  assert.deepEqual(named("Acme Bank Cards Demo MOM"), ["Acme Bank Cards", true]);
-  assert.deepEqual(named("Zed+ 100 Integration <> Other"), ["Zed+", true]);
-  assert.deepEqual(named("Zed Plus<> Setup"), ["Zed+", true]);
-  assert.deepEqual(named("Orbit Finance Infosec Checklist"), ["Orbit Finance", true]);
+// specs/features/client-from-labels: only a `Client: <name>` label names a client (every name made up)
+test("client-from-labels AC-001: the Client label names the client, whatever the title says", () => {
+  assert.equal(clientOf(["Client: Credit+"], LISTED), "Credit+");
+  assert.equal(clientOf(["Bug", "client :Zork"], LISTED), "Zork");
+  assert.equal(clientOf(["Client: Nova  Credit "], LISTED), "Nova Credit");
 });
 
-test("AC-002: unlisted titles use the text before <> or MOM, marked unconfirmed", () => {
-  assert.deepEqual(named("Nova Credit <> Pilot"), ["Nova Credit", false]);
-  assert.deepEqual(named("Kite MOM <> 02/02/2026"), ["Kite", false]);
-  assert.deepEqual(named("Acmeville <> Pilot"), ["Acmeville", false]); // not the listed "Acme"
-  // A separator or extra space before MOM must not make a second client.
-  for (const title of ["Nova Credit - MOM <> 1/1", "Nova Credit: MOM", "Nova  Credit <> Pilot", "Nova Credit | <> x"]) assert.equal(clientOf(title, LISTED)?.name, "Nova Credit", title);
-  for (const title of ["- MOM", "Weekly review", "<> Pilot", "MOM", "Momentum plan", ""]) assert.equal(clientOf(title, LISTED), null, title);
-  assert.deepEqual(clientOf("Nova <> x", parseClients(undefined)), { name: "Nova", confirmed: false });
+test("client-from-labels AC-002: no client label means no client, including titles that used to match", () => {
+  assert.equal(clientOf([], LISTED), null);
+  assert.equal(clientOf(["Stage: Demo", "Bug"], LISTED), null);
 });
 
-// specs/features/client-names (every name made up)
-const NAMES = parseClients("Orbit Finance; Ant&Co=AntCo|Ant and Co; Kite; Kite Cards; Zork");
-const found = (title, labels = []) => { const c = clientOf(title, NAMES, labels); return c && [c.name, c.confirmed]; };
-
-test("client-names AC-001: a listed name is found anywhere in the title, longest first, then nearest the start", () => {
-  assert.deepEqual(found("Network Architecture for Orbit Finance"), ["Orbit Finance", true]);
-  assert.deepEqual(found("orbit finance tech call"), ["Orbit Finance", true]);
-  assert.deepEqual(found("Review for Kite Cards"), ["Kite Cards", true]);
-  assert.deepEqual(found("Kite and Orbit Finance call"), ["Orbit Finance", true]);
-  assert.deepEqual(found("Zork then Kite"), ["Zork", true]); // same length: nearest the start
-  assert.deepEqual(found("Kite then Zork"), ["Kite", true]);
-  assert.deepEqual(found("Review of Ant&Co rollout"), ["Ant&Co", true]);
-  assert.deepEqual(found("Demo for Ant and Co."), ["Ant&Co", true]);
-  assert.deepEqual(found("Kite+ 100 Integration"), ["Kite", true]);
+test("client-from-labels AC-003: a label equal to a listed spelling uses the listed name", () => {
+  assert.equal(clientOf(["Client: acme"], LISTED), "Acme Bank");
+  assert.equal(clientOf(["Client: Zed Plus"], LISTED), "Zed+");
+  assert.equal(clientOf(["Client: Orbit Finance"], LISTED), "Orbit Finance");
+  assert.equal(clientOf(["Client: Kite"], LISTED), "Kite");
+  assert.equal(clientOf(["Client: Kite"], parseClients(undefined)), "Kite");
 });
 
-test("client-names AC-001: only whole words match, in the middle of a title too", () => {
-  for (const title of ["Review Kiteville", "Review Akite", "Review 2Kite", "Kite2 plan"]) assert.equal(clientOf(title, NAMES), null, title);
-  assert.deepEqual(clientOf("Review Kiteville <> Pilot", NAMES), { name: "Review Kiteville", confirmed: false });
-});
-
-test("client-names AC-001: odd text does not shift the whole-word check", () => {
-  assert.deepEqual(found("\u0130stanbul Kite call"), ["Kite", true]); // lowercasing the dotted capital I adds a character
-  assert.deepEqual(found("\u0130stanbul Kiteville"), null);
-  assert.deepEqual(found("Call  with   Orbit    Finance"), ["Orbit Finance", true]);
-  assert.deepEqual(clientOf("Review of Zed+ Pay", parseClients("Zed+")), { name: "Zed+", confirmed: true });
-  assert.equal(clientOf("Review of Zedx", parseClients("Zed")), null);
-});
-
-test("client-names AC-001: a title with no listed name still falls back as before", () => {
-  assert.equal(found("Commercial Proposal for Pre Due"), null);
-  assert.deepEqual(found("Nova Credit <> Pilot"), ["Nova Credit", false]);
-});
-
-test("client-names AC-001: a Client label wins over the title and uses the listed name", () => {
-  assert.deepEqual(found("Commercial Proposal for Pre Due", ["Client: orbit finance"]), ["Orbit Finance", true]);
-  assert.deepEqual(found("Call Recording Dashboard", ["Bug", "Client: AntCo"]), ["Ant&Co", true]);
-  assert.deepEqual(found("Kite demo", ["Client: Orbit Finance"]), ["Orbit Finance", true]);
-  assert.deepEqual(found("Weekly review", ["Client: Nova  Credit "]), ["Nova Credit", true]);
-  assert.deepEqual(found("Weekly review", ["client :Zork"]), ["Zork", true]);
-  assert.deepEqual(found("Weekly review", ["Client: Zork", "Client: Kite"]), ["Zork", true]); // the first
-});
-
-test("client-names AC-001: other labels and an empty Client label are not client labels", () => {
-  for (const label of ["Client Dropped", "Pending: Client", "Client:", "Client:   ", "Clients: Zork", "Stage: Demo"]) {
-    assert.equal(found("Weekly review", [label]), null, label);
-    assert.deepEqual(found("Kite demo", [label]), ["Kite", true], label);
-  }
+test("client-from-labels AC-004 and AC-005: other labels and an empty Client label are not client labels; the first wins", () => {
+  for (const label of ["Client Dropped", "Pending: Client", "Client:", "Client:   ", "Clients: Zork", "Stage: Demo"]) assert.equal(clientOf([label], LISTED), null, label);
+  assert.equal(clientOf(["Client: Zork", "Client: Kite"], LISTED), "Zork");
 });
 
 test("AC-003: stage comes from a Stage label, else from the title, first match wins", () => {

@@ -28,8 +28,8 @@ const { resetPlaneState } = await import("../../lib/plane-client.ts");
 
 const MEMBERS = [{ id: "m1", email: "ann@example.test", display_name: "Ann Test" }, { id: "m2", email: "bob@example.test", display_name: "Bob Test" }];
 const ISSUES = [
-  { id: "i1", sequence_id: 1, name: "Acme <> Demo setup", state: "s1", priority: "high", assignees: ["m1"], created_by: "m1", created_at: "2026-12-01T05:00:00Z", target_date: "2020-01-01", start_date: "2020-01-01" },
-  { id: "i2", sequence_id: 2, name: "Beta <> Integration", state: "s2", priority: "none", assignees: ["m2"], created_by: "m2", created_at: "2026-12-02T05:00:00Z", completed_at: new Date().toISOString(), target_date: "2030-01-01", start_date: "2020-01-01" },
+  { id: "i1", sequence_id: 1, name: "Demo setup", labels: ["l1"], state: "s1", priority: "high", assignees: ["m1"], created_by: "m1", created_at: "2026-12-01T05:00:00Z", target_date: "2020-01-01", start_date: "2020-01-01" },
+  { id: "i2", sequence_id: 2, name: "Integration", labels: ["l2"], state: "s2", priority: "none", assignees: ["m2"], created_by: "m2", created_at: "2026-12-02T05:00:00Z", completed_at: new Date().toISOString(), target_date: "2030-01-01", start_date: "2020-01-01" },
 ];
 
 const ORIGINAL = [...ISSUES];
@@ -56,7 +56,8 @@ beforeEach(() => {
     if (path.endsWith("/projects/")) return Response.json([{ id: "p1", identifier: "CLIENTPROJ", name: "Sales" }]);
     if (path.endsWith("/issues/")) return Response.json(ISSUES);
     if (path.endsWith("/states/")) return Response.json([{ id: "s1", name: "Doing", group: "started" }, { id: "s2", name: "Done", group: "completed" }]);
-    if (path.endsWith("/labels/") || path.endsWith("/modules/")) return Response.json([]);
+    if (path.endsWith("/labels/")) return Response.json([{ id: "l1", name: "Client: Acme" }, { id: "l2", name: "Client: Beta" }]); // specs/features/client-from-labels
+    if (path.endsWith("/modules/")) return Response.json([]);
     throw new Error(`unexpected path: ${path}`);
   };
 });
@@ -200,4 +201,50 @@ test("client alert AC-006: a catch-up skips an address with a client alert in th
   const body = await (await clientDaily.GET(req("/api/client-daily?catchup=1"))).json();
   assert.equal(body.skipped, 1);
   assert.equal(body.queued, 1);
+});
+
+// specs/features/client-missing-reminder (every name and address made up)
+const untagged = (n, extra = {}) => ({ id: `u${n}`, sequence_id: 10 + n, name: `Untagged ${n}`, state: "s1", priority: "none", assignees: ["m2"], created_by: "m1", created_at: "2026-12-01T05:00:00Z", target_date: "2030-01-01", start_date: "2020-01-01", ...extra });
+const withIssues = async (issues, run) => { ISSUES.splice(0, ISSUES.length, ...issues); try { return await run(); } finally { ISSUES.splice(0, ISSUES.length, ...ORIGINAL); } };
+const anomalyPosts = () => brevoPosts.filter(p => p.tags.includes("anomaly"));
+
+test("client missing AC-002: the creator and each assignee get the No Client reminder, once each, and a person who is both gets it once", async () => {
+  await withIssues([untagged(1, { assignees: ["m1", "m2"] })], async () => {
+    assert.equal((await mailer.GET(req("/api/mailer"))).status, 200);
+    await waitFor(() => anomalyPosts().length >= 2);
+  });
+  const posts = anomalyPosts();
+  assert.deepEqual(posts.map(p => p.to[0].email).sort(), ["ann@example.test", "bob@example.test"]);
+  for (const p of posts) {
+    assert.match(p.subject, /1 Issue You Created or Own Have Incomplete Data/);
+    assert.match(p.htmlContent, /No Client/);
+    assert.match(p.subject, /Fix Needed/);
+  }
+});
+
+test("client missing AC-003: someone who is not a workspace member is skipped without stopping the others", async () => {
+  await withIssues([untagged(2, { created_by: "ghost" })], async () => {
+    assert.equal((await mailer.GET(req("/api/mailer"))).status, 200);
+    await waitFor(() => anomalyPosts().length >= 1);
+  });
+  assert.deepEqual(anomalyPosts().map(p => p.to[0].email), ["bob@example.test"]);
+});
+
+test("client missing AC-006: the other anomalies still go to the creator only, and a tagged, finished or other-project ticket is not flagged", async () => {
+  const noDue = untagged(3, { target_date: null });
+  await withIssues([noDue, ORIGINAL[0], ORIGINAL[1]], async () => {
+    const body = await (await mailer.GET(req("/api/mailer?dry=1"))).json();
+    const anomalies = body.preview.filter(p => p.type === "anomaly").flatMap(p => p.issues).sort();
+    assert.deepEqual(anomalies, ["CLIENTPROJ-13: No Client", "CLIENTPROJ-13: No Due Date, No Client"]);
+    assert.equal(brevoPosts.length, 0);
+  });
+});
+
+test("client missing: when the labels cannot be read, nothing is flagged and nobody is mailed", async () => {
+  const before = globalThis.fetch;
+  globalThis.fetch = async (url, init) => (new URL(String(url), "http://x").pathname.endsWith("/labels/") ? new Response("broken", { status: 500 }) : before(url, init));
+  await withIssues([untagged(4)], async () => {
+    const body = await (await mailer.GET(req("/api/mailer?dry=1"))).json();
+    assert.deepEqual(body.preview.filter(p => p.type === "anomaly"), []);
+  });
 });

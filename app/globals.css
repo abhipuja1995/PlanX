@@ -132,6 +132,8 @@ body {
 .attention li button:focus-visible, .attention-more:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .attention-next { margin-left: auto; color: var(--text-secondary); font-size: 0.8rem; }
 .attention-more { margin-top: 10px; padding: 6px 14px; border: 1px solid var(--control-border); border-radius: 8px; background: transparent; color: var(--text-primary); font-family: inherit; font-size: 0.8rem; cursor: pointer; }
+.attention li button.attention-risk, .client-card.client-risk { border-color: var(--c-red-500); }
+.client-risk-note { padding: 0 16px 12px; color: var(--text-secondary); font-size: 0.85rem; }
 .client-path { padding: 0 16px 8px; }
 .client-path ol { display: flex; flex-wrap: wrap; gap: 6px; list-style: none; }
 .client-path li { padding: 3px 10px; border: 1px solid var(--border-glass); border-radius: 9999px; color: var(--text-secondary); font-size: 0.75rem; }

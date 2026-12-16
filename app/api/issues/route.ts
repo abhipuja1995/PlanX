@@ -116,10 +116,8 @@ export async function GET(req: Request) {
         const state = stateMap[issue.state];
         const labelIds: string[] = issue.labels ?? issue.label_ids ?? [];
         const labelNames: string[] = labelIds.map((lid: string) => labelMap[lid]?.name).filter(Boolean);
-        const forClient = isSales ? clientOf(issue.name ?? "", listedClients, labelNames) : null;
         return {
-          client: forClient?.name ?? null,
-          client_confirmed: forClient?.confirmed ?? false,
+          client: isSales ? clientOf(labelNames, listedClients) : null,
           id: issue.id,
           sequence_id: issue.sequence_id,
           name: issue.name,
@@ -169,7 +167,6 @@ export async function GET(req: Request) {
         issues: allIssues,
         enriched: enrich,
         clientDataIncomplete,
-        clientListSet: listedClients.length > 0,
         filters: {
           projects: projects.map((p: any) => ({ id: p.id, name: p.name, identifier: p.identifier })),
           members: Array.from(memberSet.keys()),

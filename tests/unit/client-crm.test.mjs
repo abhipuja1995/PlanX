@@ -11,7 +11,7 @@ registerHooks({
 });
 const { buildClientView } = await import("../../lib/client-funnel.ts");
 const { clientAlert } = await import("../../lib/client-report.ts");
-const { nextStep, journey, needsAttention } = await import("../../lib/client-crm.ts");
+const { nextStep, journey, needsAttention, untaggedRisk } = await import("../../lib/client-crm.ts");
 
 const NOW = new Date();
 const day = n => new Date(NOW.getTime() + n * 86_400_000).toISOString();
@@ -82,4 +82,12 @@ test("AC-009: Needs attention lists exactly the clients the daily alert lists, m
   assert.equal(rows[2].maxOverdue, 8);
   assert.equal(rows[0].next, "Fix the overdue items");
   assert.deepEqual(rows[0].owners, ["u1"]);
+});
+
+test("client-from-labels AC-007: untagged work is one `Others` risk row, only while something is open", () => {
+  const view = buildClientView([it(null), it(null, { state_group: "completed" }), it(null, { due_date: day(-2).slice(0, 10) }), it("Acme")]);
+  assert.equal(view.unmatched.name, "Others");
+  assert.deepEqual(untaggedRisk(view.unmatched), { name: "Others", open: 2, overdue: 1 });
+  assert.equal(untaggedRisk(buildClientView([it("Acme")]).unmatched), null);
+  assert.equal(untaggedRisk(buildClientView([it(null, { state_group: "completed" })]).unmatched), null);
 });

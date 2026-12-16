@@ -11,7 +11,7 @@ export interface Loaded {
   name: string; state_name: string; state_group: string; priority: string;
   assignees: string[]; labels: string[]; modules: string[];
   created_at: string | null; completed_at: string | null; target_date: string | null; due_date: string | null; updated_at: string | null;
-  client: string | null; client_confirmed: boolean;
+  client: string | null;
 }
 export type Members = Record<string, { email: string; name: string }>;
 
@@ -19,7 +19,7 @@ export async function loadWorkspace(client: PlaneClient, ws: string, o: {
   allow: string | undefined;
   only?: readonly string[];       // keep these project identifiers only
   withModules?: boolean;          // one extra read per module: only for the Sales project
-  listed?: ListedClient[];        // set: read client names from titles and labels
+  listed?: ListedClient[];        // set: read client names from `Client:` labels
 }): Promise<{ members: Members; items: Loaded[] }> {
   const members: Members = {};
   for (const m of arr(await client.listWorkspaceMembers(ws))) {
@@ -56,7 +56,7 @@ export async function loadWorkspace(client: PlaneClient, ws: string, o: {
     for (const issue of issues) {
       const state = stateOf[issue.state] ?? {};
       const labelNames: string[] = (issue.labels ?? issue.label_ids ?? []).map((id: string) => labelOf[id]).filter(Boolean);
-      const found = o.listed ? clientOf(issue.name ?? "", o.listed, labelNames) : null;
+      const client = o.listed ? clientOf(labelNames, o.listed) : null;
       items.push({
         id: issue.id, key: `${project.identifier}-${issue.sequence_id}`,
         project_id: project.id, project_identifier: project.identifier, project_name: project.name,
@@ -64,7 +64,7 @@ export async function loadWorkspace(client: PlaneClient, ws: string, o: {
         assignees: issue.assignees ?? [], labels: labelNames, modules: modulesOf[issue.id] ?? [],
         created_at: issue.created_at ?? null, completed_at: issue.completed_at ?? null,
         target_date: issue.target_date ?? null, due_date: issue.target_date ?? null, updated_at: issue.updated_at ?? null,
-        client: found?.name ?? null, client_confirmed: found?.confirmed ?? false,
+        client,
       });
     }
   }

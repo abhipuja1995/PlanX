@@ -2,7 +2,8 @@
 import { NextResponse } from "next/server";
 import { PlaneClient } from "@/lib/plane-client";
 import { allowedProjects } from "@/lib/project-allowlist";
-import { isMeetingNote } from "@/lib/dashboard-views";
+import { isMeetingNote, VIEWS } from "@/lib/dashboard-views";
+import { clientOf } from "@/lib/client-funnel";
 import { esc, isAuthorized, brevoKeyOk, mailConfig, plan, sendInBackground, CatchupError, KIND, type MailJob } from "@/lib/mail-kit";
 
 const WS  = process.env.PLANE_WORKSPACE_SLUG!;
@@ -178,6 +179,13 @@ export async function GET(req: Request) {
 
       const stateMap = Object.fromEntries(states.map((s: any) => [s.id, s]));
 
+      // specs/features/client-missing-reminder: only Sales & Client Service tickets need a Client label. If the
+      // labels cannot be read nothing is flagged, so a Plane hiccup never mails everyone about a missing client.
+      let labelOf: Record<string, string> | null = null;
+      if ((VIEWS.find(v => v.key === "sales")!.projects as readonly string[]).includes(String(project.identifier).toUpperCase())) {
+        try { labelOf = Object.fromEntries(arr(await client.listLabels(WS, pid)).map((l: any) => [l.id, l.name])); } catch { /* leave null */ }
+      }
+
       for (const issue of issues) {
         const state      = stateMap[issue.state] ?? {};
         const stateGroup = state.group ?? "";
@@ -212,12 +220,20 @@ export async function GET(req: Request) {
         if (!issue.assignees || issue.assignees.length === 0) anomalies.push("Unassigned");
 
         // Meeting notes have no dates or owner by nature (specs/features/meeting-notes-tab).
-        if (anomalies.length > 0 && !isMeetingNote({ name: issue.name ?? "", modules: [] })) {
-          const creatorId = issue.created_by;
-          const m = memberMap[creatorId];
-          if (m) {
-            if (!anomalyByCreator[creatorId]) anomalyByCreator[creatorId] = { ...m, issues: [] };
-            anomalyByCreator[creatorId].issues.push({ ...enriched, anomalies });
+        if (!isMeetingNote({ name: issue.name ?? "", modules: [] })) {
+          // Who hears about this ticket, and what is wrong with it. The creator gets everything; a missing
+          // client is also sent to each assignee (specs/features/client-missing-reminder FR-004).
+          const toWho = new Map<string, string[]>();
+          if (anomalies.length > 0) toWho.set(issue.created_by, [...anomalies]);
+          const labelIds: string[] = issue.labels ?? issue.label_ids ?? [];
+          if (labelOf && clientOf(labelIds.map(id => labelOf![id]).filter(Boolean), []) === null) {
+            for (const id of Array.from(new Set<string>([issue.created_by, ...(issue.assignees ?? [])]))) toWho.set(id, [...(toWho.get(id) ?? []), "No Client"]);
+          }
+          for (const [personId, list] of Array.from(toWho)) {
+            const m = memberMap[personId];
+            if (!m) continue;
+            if (!anomalyByCreator[personId]) anomalyByCreator[personId] = { ...m, issues: [] };
+            anomalyByCreator[personId].issues.push({ ...enriched, anomalies: list });
           }
         }
       }
@@ -259,17 +275,19 @@ export async function GET(req: Request) {
         const bulletList = issueBulletList(issues, i => i.anomalies.join(", "));
         const missingDue = issues.filter(i => i.anomalies.includes("No Due Date")).length;
         const unassigned = issues.filter(i => i.anomalies.includes("Unassigned")).length;
+        const noClient = issues.filter(i => i.anomalies.includes("No Client")).length;
         const parts: string[] = [];
         if (missingDue) parts.push(`${missingDue} without a due date`);
         if (unassigned) parts.push(`${unassigned} unassigned`);
+        if (noClient) parts.push(`${noClient} without a client tag`);
         const detail = parts.length ? ` (${parts.join(", ")})` : "";
         jobs.push({
           to: email,
           kind: "anomaly",
-          subject: `⚠️ ${KIND.anomaly}: ${issues.length} Issue${issues.length !== 1 ? "s" : ""} You Created Have Incomplete Data${detail ? " — Fix Needed" : ""} — ${dateStr}`,
+          subject: `⚠️ ${KIND.anomaly}: ${issues.length} Issue${issues.length !== 1 ? "s" : ""} You Created or Own Have Incomplete Data${detail ? " — Fix Needed" : ""} — ${dateStr}`,
           html: buildHtml({
             recipientName: name,
-            introText: `<strong style="color:#f97316">${issues.length} issue${issues.length !== 1 ? "s" : ""} you created${detail}</strong> are missing required fields. Incomplete issues cannot be tracked, reported, or acted upon. Please update them immediately so the team can plan and deliver effectively.`,
+            introText: `<strong style="color:#f97316">${issues.length} issue${issues.length !== 1 ? "s" : ""} you created or own${detail}</strong> are missing required fields. Incomplete issues cannot be tracked, reported, or acted upon. Please update them immediately so the team can plan and deliver effectively.`,
             bulletList,
             columns: ["Issue", "State", "Missing Fields", "Due Date", "Project"],
             rows,

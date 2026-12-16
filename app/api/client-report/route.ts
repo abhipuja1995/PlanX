@@ -39,7 +39,7 @@ export async function GET(req: Request) {
     extra.valid.forEach(e => to.add(e));
 
     const subject = clientSubject(report, now.getTime());
-    const html = clientHtml(report, { listSet: listed.length > 0, date: now.getTime(), planeUrl: `${PLANE_BASE}/${WS}` });
+    const html = clientHtml(report, { date: now.getTime(), planeUrl: `${PLANE_BASE}/${WS}` });
     const jobs: MailJob[] = items.length === 0 ? [] : Array.from(to).map(email => ({ to: email, subject, html, label: "client report", kind: "client" as const }));
 
     const summary = { clients: report.totals.clients, overdue: report.totals.overdue, waiting: report.totals.waiting, unnamed: report.nameless.count, extraRecipients: extra.valid.length, extraSkipped: extra.skipped };

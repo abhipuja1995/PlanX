@@ -13,7 +13,18 @@ const { parseClients, clientOf, stageOf, buildClientView } = await import("../..
 
 const LISTED = parseClients("Acme Bank=Acme; Acme Bank Cards ;Zed+=Zed Plus;;  Orbit Finance ");
 
-// specs/features/client-from-labels: only a `Client: <name>` label names a client (every name made up)
+// specs/bugs/plain-client-labels: the label is the client, unless the app reads it for something else
+test("plain-client-labels: a plain label names the client, and a Client: label wins over it", () => {
+  assert.equal(clientOf(["Zork Finance ltd"], LISTED), "Zork Finance ltd");
+  assert.equal(clientOf(["Blocker", "acme"], LISTED), "Acme Bank");
+  assert.equal(clientOf(["Bug", "Client: Kite"], LISTED), "Kite");
+});
+
+test("plain-client-labels: labels the app reads for something else are never the client", () => {
+  for (const label of ["Blocker", " blocked ", "Client Dropped", "Pending: Client", "Stage: Demo", "Client:", "Client:   ", "   "]) assert.equal(clientOf([label], LISTED), null, label);
+});
+
+// specs/features/client-from-labels (every name made up)
 test("client-from-labels AC-001: the Client label names the client, whatever the title says", () => {
   assert.equal(clientOf(["Client: Credit+"], LISTED), "Credit+");
   assert.equal(clientOf(["Bug", "client :Zork"], LISTED), "Zork");
@@ -22,7 +33,7 @@ test("client-from-labels AC-001: the Client label names the client, whatever the
 
 test("client-from-labels AC-002: no client label means no client, including titles that used to match", () => {
   assert.equal(clientOf([], LISTED), null);
-  assert.equal(clientOf(["Stage: Demo", "Bug"], LISTED), null);
+  assert.equal(clientOf(["Stage: Demo", "Blocker"], LISTED), null);
 });
 
 test("client-from-labels AC-003: a label equal to a listed spelling uses the listed name", () => {
@@ -33,9 +44,9 @@ test("client-from-labels AC-003: a label equal to a listed spelling uses the lis
   assert.equal(clientOf(["Client: Kite"], parseClients(undefined)), "Kite");
 });
 
-test("client-from-labels AC-004 and AC-005: other labels and an empty Client label are not client labels; the first wins", () => {
-  for (const label of ["Client Dropped", "Pending: Client", "Client:", "Client:   ", "Clients: Zork", "Stage: Demo"]) assert.equal(clientOf([label], LISTED), null, label);
+test("client-from-labels AC-005: of several client labels the first wins", () => {
   assert.equal(clientOf(["Client: Zork", "Client: Kite"], LISTED), "Zork");
+  assert.equal(clientOf(["Zork", "Kite"], LISTED), "Zork");
 });
 
 test("AC-003: stage comes from a Stage label, else from the title, first match wins", () => {

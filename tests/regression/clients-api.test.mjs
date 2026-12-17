@@ -28,7 +28,7 @@ globalThis.fetch = async url => {
   if (path.endsWith("/module-issues/")) return project === failing ? new Response("broken", { status: 500 }) : Response.json([{ id: `${project}-1` }]);
   if (path.endsWith("/projects/")) return Response.json([{ id: "sales", identifier: "CLIENTPROJ", name: "S" }, { id: "other", identifier: "OTHER", name: "O" }]);
   if (path.endsWith("/modules/")) return Response.json([{ id: "m1", name: "Minutes of Meeting" }]);
-  if (path.endsWith("/labels/")) return Response.json([{ id: "l1", name: "Client: Zed" }, { id: "l2", name: "Client: acme" }]);
+  if (path.endsWith("/labels/")) return Response.json([{ id: "l1", name: "Zed" }, { id: "l2", name: "Client: acme" }]);
   if (path.endsWith("/issues/")) {
     const first = { id: `${project}-1`, name: "Acme <> Pilot", state: "s" }; // the title names a client; only labels count
     return Response.json(project === "sales" ? [{ ...first, labels: ["l2"] }, { id: "sales-2", name: "Untitled work", state: "s", labels: ["l1"] }, { id: "sales-3", name: "Acme <> No label", state: "s" }] : [{ ...first, labels: ["l1"] }]);

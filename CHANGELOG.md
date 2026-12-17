@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-17
+### Fixed
+- A plain label such as `LnT Finance ltd` now names the client. Before, only `Client: <name>` was read,
+  so tagged tickets showed as `Others` and were mailed as `No Client`. `Blocker`, `Blocked`,
+  `Client Dropped` and labels with a colon are not clients. See `specs/bugs/plain-client-labels`.
+
 ## 2026-12-16
 ### Added
 - Client CRM, phase 1 (no AI yet), in `Insights > Clients` for Sales & Client Service: a

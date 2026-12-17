@@ -18,10 +18,14 @@ export function parseClients(raw: string | undefined): ListedClient[] {
   });
 }
 
-// specs/features/client-from-labels: the client is the name in the first `Client: <name>` label, nothing else.
+// Labels the app reads for something else: blockers, "Client Dropped", and "Stage: …", "Pending: …" and the like.
+const APP_LABEL = /^(blocker|blocked|client dropped)$|:/i;
+
+// specs/bugs/plain-client-labels: the label is the client. A `Client: <name>` label wins over a plain one.
 // A name that equals a listed spelling takes the listed name, so spellings of one client join.
 export function clientOf(labels: string[], listed: ListedClient[]): string | null {
-  const tagged = labels.map(l => /^\s*client\s*:\s*(.*\S)/i.exec(l)?.[1].replace(/\s+/g, " ")).find(Boolean);
+  const clean = labels.map(l => l.trim().replace(/\s+/g, " "));
+  const tagged = clean.map(l => /^client ?: ?(.+)$/i.exec(l)?.[1]).find(Boolean) ?? clean.find(l => l && !APP_LABEL.test(l));
   if (!tagged) return null;
   return listed.find(c => c.spellings.some(s => s.toLowerCase() === tagged.toLowerCase()))?.name ?? tagged;
 }

@@ -55,7 +55,7 @@ function ClientCard<T extends Item>({ client, items, open, kind, hrefFor, id }: 
         {client.dueSoon.length > 0 && <span className="chip chip-soon">{client.dueSoon.length} due soon</span>}
         {client.waiting.length > 0 && <span className="chip chip-soon">{client.waiting.length} waiting on client</span>}
       </summary>
-      {kind === "none" && <p className="client-risk-note">These tickets have no <strong>Client: &lt;name&gt;</strong> label. Add one in Plane so they count under the right client.</p>}
+      {kind === "none" && <p className="client-risk-note">These tickets have no client label. Add the client&apos;s name as a label in Plane so they count under the right client.</p>}
       {path && (
         <div className="client-path">
           <ol aria-label="Where this client is">
